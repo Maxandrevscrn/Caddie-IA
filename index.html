@@ -1193,14 +1193,16 @@ function vxTexte(t,secours,fin){vxHush();const n=VX.n,u=new SpeechSynthesisUtter
  /* petit délai : juste après un arrêt, Safari peut avaler la phrase suivante */
  VX.dit=u;setTimeout(()=>{if(n===VX.n)speechSynthesis.speak(u)},120)}
 /* voix naturelle : le serveur renvoie le son, joué dans l'appli, donc la sphère suit vraiment la voix. Sinon, voix du téléphone. */
-function vxParole(t,secours,fin){if(!window.CADDIE_SON){vxTexte(t,secours,fin);return}vxHush();const n=VX.n;CV.penser();
- /* la première phrase part dès qu'elle est prête, la suite se fabrique pendant ce temps */
- const P=(t.match(/[^.!?…]+[.!?…]*/g)||[t]).map(x=>x.trim()).filter(Boolean);let k=1;while(k<P.length&&P.slice(0,k).join(' ').length<28)k++;
- const L=[P.slice(0,k).join(' '),P.slice(k).join(' ')].filter(Boolean),B=L.map(x=>window.CADDIE_SON(x).then(b=>vxCtx().decodeAudioData(b)));B.forEach(b=>b.catch(()=>{}));
- const jouer=i=>{if(n!==VX.n)return;if(i>=L.length){CV.repos();if(fin)fin();return}
-  B[i].then(a=>{if(n!==VX.n)return;const c=vxCtx(),s=c.createBufferSource(),g=c.createGain();g.gain.value=1.15;s.buffer=a;s.connect(g);g.connect(CV.node(c));s.onended=()=>jouer(i+1);s.start();VX.src.push(s);if(!i){CV.parler();CV.dire('Éole te parle (IA)')}})
-  .catch(e=>{if(window.CADDIE_NOTE)window.CADDIE_NOTE('voix naturelle : '+e.message+', voix du téléphone à la place');if(n===VX.n)vxTexte(L.slice(i).join(' '),i?null:secours,fin)})};jouer(0)}
-window.CADDIE_LIRE=vxParole;window.CADDIE_CTX=vxCtx;window.CADDIE_STOP=vxHush;
+/* file de phrases : chacune est fabriquée dès qu'elle arrive et jouée à la suite de la précédente */
+function vxFil(secours,fin){vxHush();const n=VX.n,F=[];let clos=false,i=0,attend=true,tel=!window.CADDIE_SON;CV.penser();if(window.CADDIE_OCCUPE)CV.dire('Un instant…');
+ const reste=()=>vxTexte(F.slice(i).map(x=>x.t).join(' '),i?null:secours,fin);
+ const jouer=()=>{if(n!==VX.n)return;if(i>=F.length){if(clos){CV.repos();if(fin)fin()}else attend=true;return}if(tel){if(clos)reste();else attend=true;return}
+  attend=false;F[i].b.then(a=>{if(n!==VX.n)return;const c=vxCtx(),s=c.createBufferSource(),g=c.createGain();g.gain.value=1.15;s.buffer=a;s.connect(g);g.connect(CV.node(c));s.onended=()=>{i++;jouer()};s.start();VX.src.push(s);if(!i){CV.parler();CV.dire('Éole te parle (IA)')}})
+  .catch(e=>{if(window.CADDIE_NOTE)window.CADDIE_NOTE('voix naturelle : '+e.message+', voix du téléphone à la place');if(n!==VX.n)return;tel=true;jouer()})};
+ return{ajoute(t){if(n!==VX.n||!t)return;const b=tel?null:window.CADDIE_SON(t).then(x=>vxCtx().decodeAudioData(x));if(b)b.catch(()=>{});F.push({t,b});if(attend)jouer()},clore(){clos=true;if(attend)jouer()}}}
+/* la première phrase d'un côté, la suite de l'autre : il commence à parler plus tôt */
+function vxParole(t,secours,fin){const f=vxFil(secours,fin),P=(t.match(/[^.!?…]+[.!?…]*/g)||[t]).map(x=>x.trim()).filter(Boolean);let k=1;while(k<P.length&&P.slice(0,k).join(' ').length<28)k++;f.ajoute(P.slice(0,k).join(' '));f.ajoute(P.slice(k).join(' '));f.clore()}
+window.CADDIE_FIL=vxFil;window.CADDIE_LIRE=vxParole;window.CADDIE_CTX=vxCtx;window.CADDIE_STOP=vxHush;
 window.CADDIE_OU=()=>{const h=H(),st=plan()[0],x=st&&rd(st,h);return x?caddieSituation(h,x,Math.round(+h.dist||0),false):null};
 /* ========================================================= */
 /* distance arrondie à la phrase enregistrée la plus proche : par 5 jusqu'à 200 m, puis par 10 */
@@ -2254,7 +2256,7 @@ const CLE='caddie-simple-serveur',LIMITE=12000,CLEV='caddie-simple-voix';window.
 const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ecrire=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const voix=document.querySelector('label[for=voice]');if(!voix)return;
 const box=document.createElement('div');box.id='iaBox';
-box.innerHTML='<b>Caddie IA · version 7</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><select id="iaVoix" aria-label="Voix d\'Éole"><option value="remy">Voix : Rémy</option><option value="henri">Voix : Henri</option><option value="vivienne">Voix : Vivienne</option><option value="tel">Voix du téléphone</option></select><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
+box.innerHTML='<b>Caddie IA · version 8</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><select id="iaVoix" aria-label="Voix d\'Éole"><option value="remy">Voix : Rémy</option><option value="henri">Voix : Henri</option><option value="vivienne">Voix : Vivienne</option><option value="tel">Voix du téléphone</option></select><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
 voix.after(box);
 const pil=document.createElement('button');pil.type='button';pil.id='iaPil';pil.textContent='Écrire à Éole';document.getElementById('map').appendChild(pil);
 const pan=document.createElement('div');pan.id='iaPan';pan.hidden=true;pan.setAttribute('role','dialog');pan.setAttribute('aria-label','Écrire à Éole');
@@ -2307,35 +2309,56 @@ function nettoyer(t,s,x){const ventOK=x.a_mentionner&&x.a_mentionner.sujet==='le
  if(manqueClub&&manqueVis)P.push('Prenez '+le+c.club+' et visez '+v);else if(manqueClub)P.push('Ce sera donc '+le+c.club+'.');else if(manqueVis)P.push('Visez '+v);
  return{t:P.join(' '),jete}}
 /* son de la voix, fabriqué par le serveur */
-const reglerVoix=()=>{const v=q('iaVoix').value;window.CADDIE_SON=v==='tel'?null:async t=>{const u=lire(CLE);if(!u)throw new Error('pas de serveur');const c=new AbortController(),tm=setTimeout(()=>c.abort(),LIMITE),t0=Date.now();
+const sons=new Map();
+const reglerVoix=()=>{const v=q('iaVoix').value;window.CADDIE_SON=v==='tel'?null:async t=>{const cle=v+t;if(sons.has(cle))return sons.get(cle).slice(0);const u=lire(CLE);if(!u)throw new Error('pas de serveur');const c=new AbortController(),tm=setTimeout(()=>c.abort(),LIMITE),t0=Date.now();
  try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({voix:t,qui:v}),signal:c.signal});if(!r.ok||!/audio/.test(r.headers.get('Content-Type')||'')){const x=await r.json().catch(()=>({}));throw new Error(x.erreur||'réponse '+r.status)}
-  const b=await r.arrayBuffer();note('voix '+v+' prête en '+((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s');return b}
+  const b=await r.arrayBuffer();if(t.length<32){if(sons.size>20)sons.clear();sons.set(cle,b.slice(0))}note('voix '+v+' prête en '+((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s');return b}
  catch(e){throw e.name==='AbortError'?new Error('trop lente'):e}finally{clearTimeout(tm)}}};
 q('iaVoix').value=lire(CLEV)||'remy';if(!q('iaVoix').value)q('iaVoix').value='remy';reglerVoix();
 q('iaVoix').addEventListener('change',()=>{ecrire(CLEV,q('iaVoix').value);reglerVoix();if(lire(CLE))window.CADDIE_LIRE('Bonjour. Éole, à votre service. Le vent est capricieux, mais nous en avons vu d\'autres.')});
 let deja=[],fil=[];
 window.CADDIE_IA=async s=>{s=parlable(s);if(!lire(CLE)){note('pas de serveur : voix enregistrée');return null}
- try{const x=alleger(s),r=await appeler({situation:x,deja}),N=nettoyer(r.t,s,x);note(`trou ${s.trou}, sujet : ${x.a_mentionner.sujet||'aucun'} : réponse en ${r.s}\n   brut : ${r.t}`+(N.jete.length?`\n   retiré : ${N.jete.join(', ')}`:'')+`\n   dit : ${N.t||'(voix enregistrée)'}`);
-  if(N.t){deja.push(N.t);deja=deja.slice(-4);fil.push({moi:false,t:N.t})}return N.t}
+ try{const x=alleger(s),r=await appeler({situation:x,deja,qui:q('iaVoix').value}),N=nettoyer(r.t,s,x);note(`trou ${s.trou}, sujet : ${x.a_mentionner.sujet||'aucun'} : réponse en ${r.s}\n   brut : ${r.t}`+(N.jete.length?`\n   retiré : ${N.jete.join(', ')}`:'')+`\n   dit : ${N.t||'(voix enregistrée)'}`);
+  if(N.t){deja.push(N.t);deja=deja.slice(-4);fil.push({moi:false,t:N.t,g:true})}return N.t}
  catch(e){note(`trou ${s.trou} : ${e.message}, voix enregistrée`);throw e}};
 /* discussion */
 const afficher=()=>{q('iaFil').innerHTML='';fil.slice(-8).forEach(e=>{const p=document.createElement('p');p.textContent=e.t;if(e.moi)p.className='moi';q('iaFil').appendChild(p)});q('iaFil').scrollTop=1e6};
 pil.addEventListener('click',e=>{e.stopPropagation();pan.hidden=false;afficher();q('iaQ').focus()});
 q('iaX').addEventListener('click',()=>{pan.hidden=true;q('iaQ').blur()});
-async function questionner(t){const echanges=fil.slice(-6);fil.push({moi:true,t});
- try{const S0=parlable(window.CADDIE_OU()),r=await appeler({situation:S0,question:t,echanges}),bon=phrases(r.t).filter(x=>!ventFaux(x,S0));
-  if(bon.length<phrases(r.t).length){note('phrase retirée : vent à l\'envers');r.t=bon.join(' ')||`Le vent est ${S0.vent.sens}.`}
-  note(`question : ${t}\n   réponse en ${r.s} : ${r.t}`);fil.push({moi:false,t:r.t});return{t:r.t,ok:true}}
- catch(x){note('question : '+x.message);const m=x.message==='pas de serveur'?'Je ne suis pas encore connecté. Il manque l\'adresse du serveur sur l\'écran d\'accueil.':'Je n\'arrive pas à vous répondre, le réseau me fait défaut.';fil.push({moi:false,t:m});return{t:m,ok:false}}}
+/* une question (écrite ou enregistrée) part en un seul envoi ; la réponse revient au fil de l'eau
+   et la voix démarre dès la première phrase. Hors golf, une phrase qui ramène au jeu est retirée. */
+const RETOUR=/ (revenons|retournons|reprenons|concentr\w*|prochain (coup|trou)|(votre|notre|ce|le) (coup|trou|club|swing|drive|partie|green|fairway|parcours|vent)|la partie|driver|bunkers?|fairway|bois (trois|cinq|\d)|fer \d) /,FORMULE=/ (n hésitez pas|à votre disposition|si vous avez (besoin|d autres|la moindre)|faites le moi savoir|en quoi puis je) /;
+async function converser(corps,{ctrl,surEntendu,surTexte,secours,fin}={}){const u=lire(CLE);if(!u)throw new Error('pas de serveur');
+ const c=ctrl||new AbortController();let tm;const veille=()=>{clearTimeout(tm);tm=setTimeout(()=>{c.lent=true;c.abort()},LIMITE)};veille();
+ const S0=parlable(window.CADDIE_OU());if(S0)S0.par='par '+S0.par;const t0=Date.now(),sec=()=>((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s';
+ let dit=corps.question||'',genre='',tampon='',gardees=[],retirees=[],lot='',lots=0,v=null,quand='',modele='',vide=false,fini=false;
+ const voix=()=>v||(v=window.CADDIE_FIL(secours||null,fin)),blague=()=>/blague|histoire|raconte|anecdote|devinette/i.test(dit);
+ const garder=x=>{x=x.replace(/["«»*#_\[\]]/g,'').replace(/^\s*(Éole|Toi)\s*:\s*/,'').replace(/(\d) m\b/g,'$1 mètres').replace(/\b1 mètres/g,'1 mètre').replace(/\s+/g,' ').trim();if(!/[a-zà-ÿ0-9]/i.test(x))return;const T=mots(x);
+  const non=FORMULE.test(T)?'formule':genre==='jeu'&&ventFaux(x,S0)?'vent à l\'envers':genre==='libre'&&!blague()&&RETOUR.test(T)&&!RETOUR.test(mots(dit))?'retour au jeu':gardees.length>=4?'trop long':'';
+  if(non){retirees.push(non+' : '+x);return}gardees.push(x);lot+=(lot?' ':'')+x;if(surTexte)surTexte(dit,gardees.join(' '));
+  if(!lots&&lot.length>=28){quand=sec();voix().ajoute(lot);lot='';lots++}};
+ const decouper=tout=>{for(;;){const m=tampon.match(/^[\s\S]*?[.!?…]+(?=\s)/);if(!m)break;tampon=tampon.slice(m[0].length);garder(m[0])}if(tout&&tampon.trim()){garder(tampon);tampon=''}};
+ const recu=x=>{if(x.erreur)throw new Error(x.erreur);if(x.entendu!==undefined){dit=x.entendu;vide=!!x.vide;note(`entendu en ${sec()} : ${dit||'(rien)'}`);if(!vide&&surEntendu)surEntendu(dit)}if(x.genre)genre=x.genre;if(x.texte){gardees=[x.texte];lot=x.texte;if(surTexte)surTexte(dit,x.texte)}if(x.m){tampon+=x.m;decouper()}if(x.fini){fini=true;modele=x.modele+(x.souci?', '+x.souci:'')}};
+ try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...corps,flux:true,situation:S0,echanges:fil.slice(-8),qui:q('iaVoix').value,moment:new Date().toLocaleString('fr-BE',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}),signal:c.signal});
+  if(!/ndjson/.test(r.headers.get('Content-Type')||'')){const x=await r.json().catch(()=>({}));throw new Error(r.ok?'serveur trop ancien, mets la version 8':x.erreur||'réponse '+r.status)}
+  const l=r.body.getReader(),D=new TextDecoder();let reste='';for(;;){const{done,value}=await l.read();veille();reste+=done?'\n':D.decode(value,{stream:true});const L=reste.split('\n');reste=L.pop();L.forEach(y=>{if(y.trim())recu(JSON.parse(y))});if(done)break}
+  if(vide)return{vide:true};decouper(true);
+  if(genre!=='fin'&&!gardees.length){if(!fini&&!retirees.length)throw new Error('réponse vide');const t=retirees.some(x=>/^vent/.test(x))?`Le vent est ${S0.vent.sens}.`:genre==='libre'?'Je préfère vous laisser le dernier mot.':'Je ne saurais vous dire.';gardees=[t];lot=t;if(surTexte)surTexte(dit,t)}
+  const t=gardees.join(' '),g=genre!=='libre'&&genre!=='fin';fil.push({moi:true,t:dit,g});if(t)fil.push({moi:false,t,g});
+  note(`${genre==='fin'?'fin de conversation':genre==='libre'?'bavardage':'question de jeu'} : ${dit}`+(retirees.length?'\n   retiré : '+retirees.join(' | '):'')+`\n   réponse, première phrase à ${quand||sec()}, tout à ${sec()}${modele?' ('+modele+')':''} : ${t||'(silence)'}`);
+  if(lot)voix().ajoute(lot);if(v)v.clore();else if(fin)fin();return{t,genre}}
+ catch(e){if(v)v.clore();throw e.name==='AbortError'&&c.lent?new Error('trop lent'):e}finally{clearTimeout(tm)}}
 let attente=false;
 pan.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const t=q('iaQ').value.trim();if(!t||attente)return;
- debloquer();attente=true;q('iaQ').value='';const p=questionner(t);afficher();const a=document.createElement('p');a.textContent='…';q('iaFil').appendChild(a);q('iaFil').scrollTop=1e6;
- const r=await p;attente=false;afficher();if(r.ok)window.CADDIE_LIRE(r.t)});
+ debloquer();attente=true;q('iaQ').value='';const bulle=(x,moi)=>{const p=document.createElement('p');p.textContent=x;if(moi)p.className='moi';q('iaFil').appendChild(p);q('iaFil').scrollTop=1e6;return p};afficher();bulle(t,true);const a=bulle('…');
+ try{await converser({question:t},{surTexte:(_,x)=>{a.textContent=x;q('iaFil').scrollTop=1e6}});afficher()}
+ catch(x){note('question : '+x.message);a.textContent=x.message==='pas de serveur'?'Je ne suis pas encore connecté. Il manque l\'adresse du serveur sur l\'écran d\'accueil.':/version 8/.test(x.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 8.':'Je n\'arrive pas à vous répondre, le réseau me fait défaut.'}
+ attente=false});
 
 /* ==== conversation à voix haute : toucher la sphère ====
    La reconnaissance vocale de Safari ne marche plus après une lecture audio (bug WebKit 321436),
    donc on enregistre le micro et le serveur transcrit. Le micro est coupé dès que la phrase est finie. */
-const V={etat:'repos',n:0,flux:null,fin:null};
+const V={etat:'repos',n:0,flux:null,fin:null,ctrl:null};
 function sousTitre(moi,lui){let d=q('cvDit');if(!d){const o=q('cvOv');if(!o)return;d=document.createElement('div');d.id='cvDit';d.setAttribute('aria-live','polite');o.appendChild(d);const x=document.createElement('button');x.type='button';x.id='cvX';x.textContent='Fermer';o.appendChild(x);const b=[...o.children].find(e=>/Touche pour revenir/.test(e.textContent)&&!e.id);if(b){b.id='cvAide'}}
  d.innerHTML='';[[moi,'moi'],[lui,'']].forEach(([t,c])=>{if(!t)return;const p=document.createElement('p');p.className=c;p.textContent=t;d.appendChild(p)})}
 const aide=t=>{const a=q('cvAide');if(a)a.textContent=t};
@@ -2353,23 +2376,22 @@ async function capter(n){session('play-and-record');
   V.fin=finir;pr.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0),d=x.length/c.sampleRate;let s=0;for(const v of x)s+=v*v;const r=Math.sqrt(s/x.length);duree+=d;blocs.push(new Float32Array(x));if(!voixS&&blocs.length>10)blocs.shift();
    if(nb<4){fond=nb?Math.min(fond,r):r;nb++}else if(!voixS&&r<fond*1.5)fond=fond*.9+r*.1;
    const parle=r>Math.max(.01,Math.min(.06,fond*2.4));if(parle){voixS+=d;silence=0}else silence+=d;CV.mic=Math.min(1,r*9);
-   if((voixS>.25&&silence>1.1)||(duree>15&&voixS>.25))finir(true);else if(voixS<=.25&&duree>7)finir(false)};
+   if((voixS>.25&&silence>.9)||(duree>15&&voixS>.25))finir(true);else if(voixS<=.25&&duree>7)finir(false)};
   src.connect(pr);pr.connect(muet);muet.connect(c.destination)})}
-const BRUIT=/sous-titr|amara\.org|merci d'avoir regardé|abonnez-vous|société radio-canada/i;
-async function tour(){const n=++V.n;window.CADDIE_OCCUPE=true;V.etat='ecoute';CV.mic=0;
+const quitter=()=>{window.CADDIE_FERMER();CV.hide()};
+/* suite = vrai quand il réécoute de lui-même après une réponse : sans rien entendre, on revient au jeu */
+async function tour(suite){const n=++V.n;window.CADDIE_OCCUPE=true;V.etat='ecoute';CV.mic=0;
  let son;try{son=await capter(n)}catch(e){CV.mic=null;session('playback');note('micro : '+(e.name||e.message));if(n!==V.n)return;V.etat='repos';CV.repos();sousTitre('','Je n\'ai pas accès au micro. Autorisez-le pour ce site dans les réglages de Safari, ou utilisez « Écrire à Éole ».');aide('Touchez la sphère pour réessayer');return}
- if(n!==V.n)return;if(!son){V.etat='repos';CV.repos();aide('Touchez la sphère pour me parler');return}
- V.etat='reflexion';CV.penser();CV.dire('Un instant…');aide('');const t0=Date.now();
- try{const u=lire(CLE),a=new AbortController(),tm=setTimeout(()=>a.abort(),LIMITE),r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ecoute:son}),signal:a.signal}).finally(()=>clearTimeout(tm)),x=await r.json().catch(()=>({}));
-  if(n!==V.n)return;if(!r.ok)throw new Error(x.erreur||'réponse '+r.status);if(x.entendu===undefined)throw new Error('serveur trop ancien, mets la version 7');
-  const t=x.entendu.trim();note(`entendu en ${((Date.now()-t0)/1000).toFixed(1).replace('.',',')} s : ${t||'(rien)'}`);
-  if(t.length<2||BRUIT.test(t)){V.etat='repos';CV.repos();sousTitre('','Pardon, je n\'ai pas compris.');aide('Touchez la sphère pour répéter');return}
-  sousTitre(t,'');const rep=await questionner(t);if(n!==V.n)return;sousTitre(t,rep.t);V.etat='parole';aide('Touchez la sphère pour m\'interrompre');
-  /* après sa réponse, il réécoute : on peut enchaîner sans toucher l'écran */
-  window.CADDIE_LIRE(rep.t,null,()=>{if(n===V.n&&rep.ok)tour();else if(n===V.n){V.etat='repos';aide('Touchez la sphère pour me parler')}})}
- catch(e){if(n!==V.n)return;note('écoute : '+(e.name==='AbortError'?'trop lent':e.message));V.etat='repos';CV.repos();sousTitre('','Je n\'ai pas pu vous entendre : '+(e.name==='AbortError'?'le réseau est trop lent':e.message)+'.');aide('Touchez la sphère pour réessayer')}}
-const parler=()=>{sousTitre('','');if(V.etat==='ecoute'){if(V.fin)V.fin(true);return}if(V.etat==='reflexion')return;V.n++;window.CADDIE_STOP();tour()};
-window.CADDIE_FERMER=()=>{V.n++;if(V.fin)V.fin(false);CV.mic=null;V.etat='repos';window.CADDIE_STOP();CV.repos();window.CADDIE_OCCUPE=false};
+ if(n!==V.n)return;if(!son){if(suite)return quitter();V.etat='repos';CV.repos();aide('Touchez la sphère pour me parler');return}
+ V.etat='reflexion';CV.penser();CV.dire('Un instant…');aide('');V.ctrl=new AbortController();let fini=false;
+ try{const r=await converser({ecoute:son},{ctrl:V.ctrl,surEntendu:t=>{if(n===V.n)sousTitre(t,'')},
+   surTexte:(a,b)=>{if(n!==V.n)return;sousTitre(a,b);V.etat='parole';aide('Touchez la sphère pour m\'interrompre')},
+   fin:()=>{if(n===V.n)setTimeout(()=>{if(n===V.n)fini==='fin'?quitter():tour(true)},0)}});
+  if(n!==V.n)return;if(r.vide){V.etat='repos';CV.repos();sousTitre('','Pardon, je n\'ai pas compris.');aide('Touchez la sphère pour répéter');return}
+  fini=r.genre}
+ catch(e){if(n!==V.n)return;V.n++;note('conversation : '+e.message);window.CADDIE_STOP();V.etat='repos';CV.repos();sousTitre('',/version 8/.test(e.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 8.':'Pardonnez-moi, le réseau me fait défaut.');aide('Touchez la sphère pour réessayer')}}
+const parler=()=>{sousTitre('','');if(V.etat==='ecoute'){if(V.fin)V.fin(true);return}if(V.etat==='reflexion')return;V.n++;if(V.ctrl)V.ctrl.abort();window.CADDIE_STOP();tour()};
+window.CADDIE_FERMER=()=>{V.n++;if(V.ctrl)V.ctrl.abort();if(V.fin)V.fin(false);CV.mic=null;V.etat='repos';window.CADDIE_STOP();CV.repos();window.CADDIE_OCCUPE=false};
 const majParler=()=>{window.CADDIE_PARLER=lire(CLE)&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia?parler:null};majParler();
 document.addEventListener('visibilitychange',()=>{if(document.hidden&&V.etat!=='repos'){window.CADDIE_FERMER();CV.hide()}});
 
