@@ -1178,7 +1178,7 @@ function vxDire(h,x,d,neuf,st){
  vxHush();const n=VX.n;let fini=false;CV.penser();
  const secours=()=>{if(fini||n!==VX.n)return;fini=true;voix()},tm=setTimeout(secours,window.CADDIE_IA_DELAI||8000);
  Promise.resolve().then(()=>ia(caddieSituation(h,x,d,neuf))).then(t=>{clearTimeout(tm);if(fini||n!==VX.n)return;
-  t=String(t||'').trim();if(!t||!window.speechSynthesis){secours();return}fini=true;vxTexte(t,voix)}).catch(()=>{clearTimeout(tm);secours()})}
+  t=String(t||'').trim();if(!t||!window.speechSynthesis){secours();return}fini=true;vxParole(t,voix)}).catch(()=>{clearTimeout(tm);secours()})}
 /* lit un texte avec la voix du téléphone et anime la sphère */
 function vxTexte(t,secours){vxHush();const n=VX.n,u=new SpeechSynthesisUtterance(t),note=x=>window.CADDIE_NOTE&&window.CADDIE_NOTE(x);let parti=false;u.lang='fr-FR';
  /* garde-fou : si la voix du téléphone ne démarre pas, la voix enregistrée prend le relais */
@@ -1187,7 +1187,11 @@ function vxTexte(t,secours){vxHush();const n=VX.n,u=new SpeechSynthesisUtterance
  u.onend=u.onerror=()=>{if(parti&&n===VX.n){CV.sim=0;CV.repos()}};
  /* petit délai : juste après un arrêt, Safari peut avaler la phrase suivante */
  VX.dit=u;setTimeout(()=>{if(n===VX.n)speechSynthesis.speak(u)},120)}
-window.CADDIE_LIRE=vxTexte;
+/* voix naturelle : le serveur renvoie le son, joué dans l'appli, donc la sphère suit vraiment la voix. Sinon, voix du téléphone. */
+function vxParole(t,secours){if(!window.CADDIE_SON){vxTexte(t,secours);return}vxHush();const n=VX.n;CV.penser();
+ window.CADDIE_SON(t).then(b=>vxCtx().decodeAudioData(b)).then(a=>{if(n!==VX.n)return;const c=vxCtx(),s=c.createBufferSource(),g=c.createGain();g.gain.value=1.15;s.buffer=a;s.connect(g);g.connect(CV.node(c));s.start();VX.src.push(s);CV.parler();const m=document.querySelector('#cvMini span');if(m)m.textContent='Éole te parle (IA)';s.onended=()=>{if(n===VX.n)CV.repos()}})
+ .catch(e=>{if(window.CADDIE_NOTE)window.CADDIE_NOTE('voix naturelle : '+e.message+', voix du téléphone à la place');if(n===VX.n)vxTexte(t,secours)})}
+window.CADDIE_LIRE=vxParole;
 window.CADDIE_OU=()=>{const h=H(),st=plan()[0],x=st&&rd(st,h);return x?caddieSituation(h,x,Math.round(+h.dist||0),false):null};
 /* ========================================================= */
 /* distance arrondie à la phrase enregistrée la plus proche : par 5 jusqu'à 200 m, puis par 10 */
@@ -2225,7 +2229,7 @@ html body .crv,html body #lpBtn,html body .crp{min-height:44px;padding:0 26px;bo
 .f3 #lpBtn{visibility:hidden!important}
 </style>
 <style id="simple">html body #acc{padding-bottom:calc(var(--tab,64px) + env(safe-area-inset-bottom,0px) + 56px)}html body #acc #newGame,html body #acc #resume{width:100%}</style>
-<style id="ia-style">#iaBox{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--card)}#iaBox b{display:block;font-size:17px}#iaTxt{color:var(--mute);font-size:14px;line-height:1.4;margin:4px 0 10px}#iaBox input{width:100%;margin-bottom:10px}#iaBox .row{margin-top:0}#iaBox [hidden]{display:none}#iaBox pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace;color:var(--mute);margin:12px 0 0}
+<style id="ia-style">#iaBox{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--card)}#iaBox b{display:block;font-size:17px}#iaTxt{color:var(--mute);font-size:14px;line-height:1.4;margin:4px 0 10px}#iaBox input,#iaBox select{width:100%;margin-bottom:10px}#iaBox .row{margin-top:0}#iaBox [hidden]{display:none}#iaBox pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace;color:var(--mute);margin:12px 0 0}
 #iaPil{position:absolute;left:10px;top:calc(max(8px,env(safe-area-inset-top,0px)) + 128px);z-index:3;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:rgba(8,30,18,.82);color:#fff;font-size:14px;font-weight:600}
 #iaPan{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);width:min(620px,calc(100% - 20px));z-index:100000;border-radius:20px;background:rgba(12,18,15,.96);color:#fff;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.5);font-size:17px;line-height:1.4}#iaPan[hidden]{display:none}
 #iaFil{max-height:34vh;overflow:auto;display:grid;gap:8px}#iaFil p{margin:0;padding:9px 13px;border-radius:14px;background:#232a26;color:#fff;justify-self:start;max-width:88%}#iaFil p.moi{justify-self:end;background:#30d07f;color:#04170d}
@@ -2235,11 +2239,11 @@ html body .crv,html body #lpBtn,html body .crp{min-height:44px;padding:0 26px;bo
    L'appli envoie la situation du coup au petit serveur (serveur-caddie.js), qui interroge l'IA.
    Aucune clé ici. Sans réseau ou en cas d'erreur, la voix enregistrée prend le relais. */
 (()=>{
-const CLE='caddie-simple-serveur',LIMITE=10000;window.CADDIE_IA_DELAI=11000;
+const CLE='caddie-simple-serveur',LIMITE=12000,CLEV='caddie-simple-voix';window.CADDIE_IA_DELAI=13000;
 const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ecrire=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const voix=document.querySelector('label[for=voice]');if(!voix)return;
 const box=document.createElement('div');box.id='iaBox';
-box.innerHTML='<b>Caddie IA</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
+box.innerHTML='<b>Caddie IA</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><select id="iaVoix" aria-label="Voix d\'Éole"><option value="julien">Voix : Julien</option><option value="baptiste">Voix : Baptiste</option><option value="marie">Voix : Marie</option><option value="tel">Voix du téléphone</option></select><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
 voix.after(box);
 const pil=document.createElement('button');pil.type='button';pil.id='iaPil';pil.textContent='Parler à Éole';document.getElementById('map').appendChild(pil);
 const pan=document.createElement('div');pan.id='iaPan';pan.hidden=true;pan.setAttribute('role','dialog');pan.setAttribute('aria-label','Parler à Éole');
@@ -2254,16 +2258,23 @@ async function appeler(corps){const u=lire(CLE);if(!u)throw new Error('pas de se
  const c=new AbortController(),tm=setTimeout(()=>c.abort(),LIMITE),t0=Date.now();
  try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corps),signal:c.signal}),x=await r.json().catch(()=>({}));
   if(!r.ok||!x.texte)throw new Error(x.erreur||'réponse '+r.status);
-  return{t:String(x.texte).replace(/["«»*#_]/g,'').replace(/\s+/g,' ').trim(),s:((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s'}}
+  return{t:String(x.texte).replace(/["«»*#_]/g,'').replace(/\s+/g,' ').trim(),s:((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s'+(x.modele?' ('+x.modele+(x.souci?', '+x.souci:'')+')':'')}}
  catch(e){throw e.name==='AbortError'?new Error('trop lent'):e}finally{clearTimeout(tm)}}
 /* sécurité : on retire une phrase qui cite un autre club, un chiffre inconnu ou le mauvais côté, et on complète si besoin */
 function nettoyer(t,s){const b=x=>' '+x.toLowerCase().replace(/[^a-z0-9àâçéèêëîïôûùüÿœ]+/g,' ')+' ',c=s.conseil_calcule,club=b(c.club),vis=b(c.visee),nb=b(JSON.stringify(s)).match(/\d+/g)||[],permis=[club,...(s.plan||[]).map(b)],autres=Object.keys(s.mes_clubs_m).map(b).filter(k=>!permis.includes(k)),jete=[];
- const P=(t.match(/[^.!?…]+[.!?…]*/g)||[]).map(x=>x.trim()).filter(Boolean).filter(x=>{const T=b(x),non=autres.some(k=>T.includes(k))?'autre club':(T.match(/\d+/g)||[]).some(n=>!nb.includes(n))?'chiffre inventé':/ (vise|visée|viser) /.test(T)&&((T.includes(' gauche ')&&!vis.includes(' gauche '))||(T.includes(' droite ')&&!vis.includes(' droite ')))?'mauvais côté':'';if(non)jete.push(non);return !non}).slice(0,5);
+ const P=(t.match(/[^.!?…]+[.!?…]*/g)||[]).map(x=>x.trim()).filter(Boolean).filter(x=>{const T=b(x),non=autres.some(k=>T.includes(k))?'autre club':(T.match(/\d+/g)||[]).some(n=>!nb.includes(n))?'chiffre inventé':/ (vise|visée|viser|visez|visons) /.test(T)&&((T.includes(' gauche ')&&!vis.includes(' gauche '))||(T.includes(' droite ')&&!vis.includes(' droite ')))?'mauvais côté':'';if(non)jete.push(non);return !non}).slice(0,5);
  if(!P.length)return{t:null,jete};
- const T=()=>b(P.join(' '));if(!T().includes(club))P.push('Prends le '+c.club+'.');
+ const T=()=>b(P.join(' '));if(!T().includes(club))P.push('Je vous suggère le '+c.club+'.');
  const cote=['gauche','droite'].filter(k=>vis.includes(' '+k+' ')),but=['drapeau','green','fairway'].filter(k=>vis.includes(' '+k+' '));
- if(cote.some(k=>!T().includes(' '+k+' '))||(but.length&&!but.some(k=>T().includes(' '+k+' '))))P.push(c.visee);
+ if(cote.some(k=>!T().includes(' '+k+' '))||(but.length&&!but.some(k=>T().includes(' '+k+' '))))P.push(c.visee.replace(/^Vise /,'Visez ').replace(/(\d+) m\b/g,'$1 mètres'));
  return{t:P.join(' '),jete}}
+/* son de la voix, fabriqué par le serveur */
+const reglerVoix=()=>{const v=q('iaVoix').value;window.CADDIE_SON=v==='tel'?null:async t=>{const u=lire(CLE);if(!u)throw new Error('pas de serveur');const c=new AbortController(),tm=setTimeout(()=>c.abort(),LIMITE),t0=Date.now();
+ try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({voix:t,qui:v}),signal:c.signal});if(!r.ok||!/audio/.test(r.headers.get('Content-Type')||'')){const x=await r.json().catch(()=>({}));throw new Error(x.erreur||'réponse '+r.status)}
+  const b=await r.arrayBuffer();note('voix '+v+' prête en '+((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s');return b}
+ catch(e){throw e.name==='AbortError'?new Error('trop lente'):e}finally{clearTimeout(tm)}}};
+q('iaVoix').value=lire(CLEV)||'julien';if(!q('iaVoix').value)q('iaVoix').value='julien';reglerVoix();
+q('iaVoix').addEventListener('change',()=>{ecrire(CLEV,q('iaVoix').value);reglerVoix();if(lire(CLE))window.CADDIE_LIRE('Bonjour. Éole, à votre service. Le vent est capricieux, mais nous en avons vu d\'autres.')});
 let deja=[],fil=[];
 window.CADDIE_IA=async s=>{if(!lire(CLE)){note('pas de serveur : voix enregistrée');return null}
  try{const r=await appeler({situation:s,deja}),N=nettoyer(r.t,s);note(`trou ${s.trou} : réponse en ${r.s}\n   brut : ${r.t}`+(N.jete.length?`\n   retiré : ${N.jete.join(', ')}`:'')+`\n   dit : ${N.t||'(voix enregistrée)'}`);
