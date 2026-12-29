@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<title>Caddie IA (essai)</title>
+<title>Caddie IA</title>
 <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png"><link rel="icon" type="image/png" sizes="192x192" href="./icon-192.png"><meta name="apple-mobile-web-app-title" content="Caddie simplifié"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="theme-color" content="#051e09">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#0a1811);--ink:light-dark(#11261b,#e6f0e8);--mute:light-dark(#4f685a,#9ab3a3);--card:light-dark(#eef5ee,#12281c);--line:light-dark(#cbdccd,#24432f);--deep:#0e3a24;--acc:#ffcf33;--fair:#4b9b4e;--tab:64px}
@@ -1188,6 +1188,7 @@ function vxTexte(t,secours){vxHush();const n=VX.n,u=new SpeechSynthesisUtterance
  /* petit délai : juste après un arrêt, Safari peut avaler la phrase suivante */
  VX.dit=u;setTimeout(()=>{if(n===VX.n)speechSynthesis.speak(u)},120)}
 window.CADDIE_LIRE=vxTexte;
+window.CADDIE_OU=()=>{const h=H(),st=plan()[0],x=st&&rd(st,h);return x?caddieSituation(h,x,Math.round(+h.dist||0),false):null};
 /* ========================================================= */
 /* distance arrondie à la phrase enregistrée la plus proche : par 5 jusqu'à 200 m, puis par 10 */
 function vxDist(d){return 'm'+(d<=202?Math.max(5,Math.round(d/5)*5):Math.min(500,Math.round(d/10)*10))}
@@ -2224,101 +2225,74 @@ html body .crv,html body #lpBtn,html body .crp{min-height:44px;padding:0 26px;bo
 .f3 #lpBtn{visibility:hidden!important}
 </style>
 <style id="simple">html body #acc{padding-bottom:calc(var(--tab,64px) + env(safe-area-inset-bottom,0px) + 56px)}html body #acc #newGame,html body #acc #resume{width:100%}</style>
-<style id="ia-style">#iaBox{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--card)}#iaBox b{display:block;font-size:17px}#iaBox small,#iaTxt{display:block;color:var(--mute);font-size:14px;line-height:1.4;margin:4px 0 10px}#iaBox select{width:100%;margin-bottom:10px}#iaBox .row{margin-top:0}#iaBox [hidden]{display:none}
-#iaPil{position:absolute;left:10px;top:calc(max(8px,env(safe-area-inset-top,0px)) + 128px);z-index:3;min-height:36px;padding:0 12px;border:0;border-radius:14px;background:rgba(8,30,18,.82);color:#fff;font-size:13px;font-weight:600}
-#iaPan{position:fixed;inset:0;z-index:100000;overflow:auto;background:#0b0f0d;color:#fff;padding:calc(env(safe-area-inset-top,0px) + 20px) max(18px,calc(50% - 300px)) calc(env(safe-area-inset-bottom,0px) + 30px);font-size:16px;line-height:1.45}#iaPan[hidden]{display:none}#iaPan button{width:100%;min-height:50px;margin:8px 0;border:0;border-radius:14px;background:#232a26;color:#fff;font-size:16px;font-weight:600}#iaPan #iaTest{background:#30d07f;color:#04170d}#iaPan pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace;background:#171c19;border-radius:14px;padding:12px;margin:12px 0}</style>
-<script id="ia-locale">
-/* ==================== IA LOCALE (essai) ====================
-   Le modèle tourne dans le navigateur : aucune clé, rien n'est envoyé à un serveur d'IA.
-   Rien ne se télécharge tant que tu n'as pas appuyé sur le bouton. */
+<style id="ia-style">#iaBox{margin-top:14px;padding:14px 16px;border-radius:14px;background:var(--card)}#iaBox b{display:block;font-size:17px}#iaTxt{color:var(--mute);font-size:14px;line-height:1.4;margin:4px 0 10px}#iaBox input{width:100%;margin-bottom:10px}#iaBox .row{margin-top:0}#iaBox [hidden]{display:none}#iaBox pre{white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace;color:var(--mute);margin:12px 0 0}
+#iaPil{position:absolute;left:10px;top:calc(max(8px,env(safe-area-inset-top,0px)) + 128px);z-index:3;min-height:44px;padding:0 14px;border:0;border-radius:14px;background:rgba(8,30,18,.82);color:#fff;font-size:14px;font-weight:600}
+#iaPan{position:fixed;left:50%;transform:translateX(-50%);top:calc(env(safe-area-inset-top,0px) + 10px);width:min(620px,calc(100% - 20px));z-index:100000;border-radius:20px;background:rgba(12,18,15,.96);color:#fff;padding:14px;box-shadow:0 18px 50px rgba(0,0,0,.5);font-size:17px;line-height:1.4}#iaPan[hidden]{display:none}
+#iaFil{max-height:34vh;overflow:auto;display:grid;gap:8px}#iaFil p{margin:0;padding:9px 13px;border-radius:14px;background:#232a26;color:#fff;justify-self:start;max-width:88%}#iaFil p.moi{justify-self:end;background:#30d07f;color:#04170d}
+#iaPan form{display:flex;gap:8px;margin:12px 0 0}#iaPan input{flex:1;min-width:0;border:0;border-radius:14px;padding:12px 14px;background:#232a26;color:#fff;font-size:17px}#iaPan button{min-height:48px;border:0;border-radius:14px;padding:0 16px;background:#30d07f;color:#04170d;font-weight:700;font-size:16px}#iaPan #iaX{background:#232a26;color:#fff}</style>
+<script id="ia-ligne">
+/* ==================== IA EN LIGNE ====================
+   L'appli envoie la situation du coup au petit serveur (serveur-caddie.js), qui interroge l'IA.
+   Aucune clé ici. Sans réseau ou en cas d'erreur, la voix enregistrée prend le relais. */
 (()=>{
-const LIB='https://cdn.jsdelivr.net/npm/@mlc-ai/web-llm@0.2.89/+esm'; /* version figée */
-const CLE='caddie-simple-ia',ESSAI='caddie-simple-ia-essai';
-const MODELES={leger:['Qwen2.5-0.5B-Instruct-q4f16_1-MLC','Léger : moins de mémoire, français moins bon'],normal:['Qwen2.5-1.5B-Instruct-q4f16_1-MLC','Normal : meilleur français, plutôt pour iPad']};
-const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ecrire=(k,v)=>{try{v==null?localStorage.removeItem(k):localStorage.setItem(k,v)}catch(e){}};
-let lib=null,moteur=null,charge=false,occupe=null;
+const CLE='caddie-simple-serveur',LIMITE=10000;window.CADDIE_IA_DELAI=11000;
+const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ecrire=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const voix=document.querySelector('label[for=voice]');if(!voix)return;
 const box=document.createElement('div');box.id='iaBox';
-box.innerHTML='<b>Caddie IA (essai)</b><p id="iaTxt" role="status"></p><select id="iaMod" aria-label="Taille du modèle">'+Object.entries(MODELES).map(([k,m])=>`<option value="${k}">${m[1]}</option>`).join('')+'</select><div class="row"><button type="button" id="iaOn">Télécharger et activer</button><button type="button" id="iaOff" hidden>Désactiver et effacer l\'IA</button><button type="button" id="iaDia">Tester l\'IA</button></div>';
+box.innerHTML='<b>Caddie IA</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
 voix.after(box);
-const q=i=>document.getElementById(i);let etat='';
-const dire=(t,court)=>{etat=t;q('iaTxt').textContent=t;if(court)pil.textContent='IA : '+court;maj()};
-/* pastille sur l'écran du trou + page de test avec journal */
-const pil=document.createElement('button');pil.type='button';pil.id='iaPil';pil.textContent='IA : coupée';document.getElementById('map').appendChild(pil);
-const pan=document.createElement('div');pan.id='iaPan';pan.hidden=true;pan.setAttribute('role','dialog');pan.setAttribute('aria-label','Test de l\'IA');
-pan.innerHTML='<h2>Test de l\'IA</h2><p id="iaEt"></p><button type="button" id="iaTest">Lancer le test</button><pre id="iaJ" aria-live="polite"></pre><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaX">Fermer</button>';document.body.appendChild(pan);
-const J=[],note=t=>{J.push(new Date().toLocaleTimeString('fr-BE')+'  '+t);if(J.length>25)J.shift();maj()};window.CADDIE_NOTE=note;
-let maj=()=>{const a=document.getElementById('iaEt'),b=document.getElementById('iaJ');if(a)a.textContent=etat;if(b)b.textContent=J.join('\n')||'Rien pour l\'instant.'};
-const choix=lire(CLE);q('iaMod').value=choix&&MODELES[choix]?choix:/iPhone|Android/.test(navigator.userAgent)?'leger':'normal';
-const boutons=()=>{const on=!!lire(CLE);q('iaOn').hidden=!!moteur||charge;q('iaOff').hidden=!on||charge;q('iaMod').hidden=!!moteur||charge;q('iaOn').textContent=on?'Réessayer':'Télécharger et activer'};
-/* témoin de plantage : s'il est encore là au démarrage, la page a été tuée pendant que l'IA travaillait */
-const temoin=v=>ecrire(ESSAI,v?'1':null);
-addEventListener('pagehide',()=>temoin(false));
-/* passer sur une autre appli pendant le chargement n'est pas un plantage */
-document.addEventListener('visibilitychange',()=>temoin(!document.hidden&&(charge||!!occupe)));
-async function charger(){
- if(moteur||charge)return;const nom=q('iaMod').value;
- if(!navigator.gpu){dire('Ce navigateur ne sait pas faire tourner l\'IA (WebGPU absent). Sur iPhone et iPad, il faut iOS ou iPadOS 26. La voix enregistrée reste active.','impossible');return}
- charge=true;ecrire(CLE,nom);temoin(true);boutons();dire('Préparation…','préparation');const t0=Date.now();
- try{const a=await navigator.gpu.requestAdapter();if(!a||!a.features.has('shader-f16'))throw new Error('puce');
-  lib=lib||await import(LIB);
-  moteur=await lib.CreateMLCEngine(MODELES[nom][0],{initProgressCallback:p=>{const x=p.text||'',e=/shader/i.test(x)?'Préparation de la puce':/cache/i.test(x)&&!/fetch/i.test(x)?'Mise en mémoire':'Téléchargement',n=Math.round((p.progress||0)*100);dire(e+' : '+n+' %. L\'IA n\'est pas encore prête, garde cette page ouverte.',n+' %')}},{context_window_size:2048});
-  dire('Dernière étape : premier essai…','bientôt');
-  /* première réponse à vide : elle est toujours plus lente que les suivantes */
-  await moteur.chat.completions.create({messages:[{role:'user',content:'Dis bonjour.'}],max_tokens:8});
-  note('modèle '+nom+' prêt en '+Math.round((Date.now()-t0)/1000)+' s');dire('IA prête. Tu peux la tester.','prête')}
- catch(e){console.warn('IA locale :',e);moteur=null;note('échec du chargement : '+String(e&&(e.message||e)).slice(0,200));
-  dire(e&&e.message==='puce'?'La puce graphique de cet appareil ne convient pas à ce modèle. La voix enregistrée reste active.':'L\'IA n\'a pas pu se charger (réseau ou mémoire insuffisante). La voix enregistrée reste active.','échec')}
- charge=false;temoin(false);boutons()}
-async function effacer(){const nom=lire(CLE)||q('iaMod').value;ecrire(CLE,null);temoin(false);const m=moteur;moteur=null;dire('Effacement…','coupée');boutons();
- try{if(m)await m.unload();lib=lib||await import(LIB);await lib.deleteModelAllInfoInCache(MODELES[nom][0]);dire('IA effacée de cet appareil.')}catch(e){dire('IA désactivée. Pour récupérer la place, efface les données du site dans les réglages du navigateur.')}boutons()}
-q('iaOn').addEventListener('click',charger);q('iaOff').addEventListener('click',effacer);
-/* iOS bloque la voix du téléphone tant qu'elle n'a pas parlé pendant un vrai toucher (fin du toucher, pas début) */
+const pil=document.createElement('button');pil.type='button';pil.id='iaPil';pil.textContent='Parler à Éole';document.getElementById('map').appendChild(pil);
+const pan=document.createElement('div');pan.id='iaPan';pan.hidden=true;pan.setAttribute('role','dialog');pan.setAttribute('aria-label','Parler à Éole');
+pan.innerHTML='<div id="iaFil" aria-live="polite"></div><form><input id="iaQ" type="text" maxlength="300" autocomplete="off" enterkeyhint="send" placeholder="Et si je prends le fer 5 ?" aria-label="Ta question"><button type="submit">Dire</button><button type="button" id="iaX" aria-label="Fermer">×</button></form>';document.body.appendChild(pan);
+const q=i=>document.getElementById(i),dire=t=>{q('iaTxt').textContent=t};
+const J=[],note=t=>{J.push(new Date().toLocaleTimeString('fr-BE')+'  '+t);if(J.length>25)J.shift();q('iaJ').textContent=J.slice(-6).join('\n')};window.CADDIE_NOTE=note;
+/* iOS bloque la voix du téléphone tant qu'elle n'a pas parlé pendant un vrai toucher */
 let libre=false;
 const debloquer=()=>{if(libre||!window.speechSynthesis||speechSynthesis.speaking)return;const u=new SpeechSynthesisUtterance(' ');u.volume=0;u.lang='fr-FR';u.onstart=u.onend=()=>{libre=true};speechSynthesis.speak(u)};
-['touchend','click'].forEach(e=>addEventListener(e,ev=>{if(!(ev.target.closest&&ev.target.closest('#iaTest')))debloquer()},{capture:true,passive:true}));
-/* la situation en phrases courtes : plus facile à suivre qu'un JSON pour un petit modèle */
-function resume(s){const c=s.conseil_calcule,v=s.vent,L=[`Trou ${s.trou}, par ${s.par}.`,`Distance au drapeau : ${s.balle.distance_drapeau_m} mètres.`,`Balle : ${({tee:'au départ',fairway:'sur le fairway',rough:'dans le rough léger','rough-epais':'dans le rough épais','bunker-fw':'dans un bunker de fairway','bunker-green':'dans un bunker de green'})[s.balle.position]||s.balle.position}.`,`Club à jouer : ${c.club}.`,`Visée : ${c.visee}`];
- if(s.balle.denivele_m)L.push(`Dénivelé : ${s.balle.denivele_m>0?'ça monte':'ça descend'} de ${Math.abs(s.balle.denivele_m)} mètres.`);
- if(v.total_kmh>=5)L.push(`Vent : ${v.total_kmh} km/h, ${Math.abs(v.de_face_kmh)>=Math.abs(v.vers_la_droite_kmh)?(v.de_face_kmh>0?'de face':'dans le dos'):v.vers_la_droite_kmh>0?'de la gauche vers la droite':'de la droite vers la gauche'}.`);
- if(s.obstacles.length)L.push('Obstacles : '+s.obstacles.slice(0,2).join(' ; ')+'.');
- return L.join('\n')}
-/* un petit modèle invente parfois : on enlève les phrases fausses et on complète avec le conseil calculé */
-function nettoyer(t,s,r){const b=x=>' '+x.toLowerCase().replace(/[^a-z0-9àâçéèêëîïôûùüÿœ]+/g,' ')+' ',c=s.conseil_calcule,club=b(c.club),vis=b(c.visee),nb=b(r).match(/\d+/g)||[],autres=Object.keys(s.mes_clubs_m).map(b).filter(k=>k!==club),jete=[];
- let P=(t.match(/[^.!?]+[.!?]+/g)||[]).map(x=>x.trim()).filter(x=>{const T=b(x),faux=autres.some(k=>T.includes(k))?'autre club':(T.match(/\d+/g)||[]).some(n=>!nb.includes(n))?'chiffre inventé':/ (vise|visée|viser) /.test(T)&&((T.includes(' gauche ')&&!vis.includes(' gauche '))||(T.includes(' droite ')&&!vis.includes(' droite ')))?'mauvais côté':x.length>220?'trop long':'';if(faux)jete.push(faux);return !faux}).slice(0,3);
+['touchend','click'].forEach(e=>addEventListener(e,debloquer,{capture:true,passive:true}));
+async function appeler(corps){const u=lire(CLE);if(!u)throw new Error('pas de serveur');
+ const c=new AbortController(),tm=setTimeout(()=>c.abort(),LIMITE),t0=Date.now();
+ try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(corps),signal:c.signal}),x=await r.json().catch(()=>({}));
+  if(!r.ok||!x.texte)throw new Error(x.erreur||'réponse '+r.status);
+  return{t:String(x.texte).replace(/["«»*#_]/g,'').replace(/\s+/g,' ').trim(),s:((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s'}}
+ catch(e){throw e.name==='AbortError'?new Error('trop lent'):e}finally{clearTimeout(tm)}}
+/* sécurité : on retire une phrase qui cite un autre club, un chiffre inconnu ou le mauvais côté, et on complète si besoin */
+function nettoyer(t,s){const b=x=>' '+x.toLowerCase().replace(/[^a-z0-9àâçéèêëîïôûùüÿœ]+/g,' ')+' ',c=s.conseil_calcule,club=b(c.club),vis=b(c.visee),nb=b(JSON.stringify(s)).match(/\d+/g)||[],permis=[club,...(s.plan||[]).map(b)],autres=Object.keys(s.mes_clubs_m).map(b).filter(k=>!permis.includes(k)),jete=[];
+ const P=(t.match(/[^.!?…]+[.!?…]*/g)||[]).map(x=>x.trim()).filter(Boolean).filter(x=>{const T=b(x),non=autres.some(k=>T.includes(k))?'autre club':(T.match(/\d+/g)||[]).some(n=>!nb.includes(n))?'chiffre inventé':/ (vise|visée|viser) /.test(T)&&((T.includes(' gauche ')&&!vis.includes(' gauche '))||(T.includes(' droite ')&&!vis.includes(' droite ')))?'mauvais côté':'';if(non)jete.push(non);return !non}).slice(0,5);
  if(!P.length)return{t:null,jete};
- const T=()=>b(P.join(' '));if(!T().includes(club))P.unshift('Prends le '+c.club+'.');
- if(['gauche','droite'].some(k=>vis.includes(' '+k+' ')&&!T().includes(' '+k+' '))||!/ (vise|visée|viser) /.test(T()))P.push(c.visee);
+ const T=()=>b(P.join(' '));if(!T().includes(club))P.push('Prends le '+c.club+'.');
+ const cote=['gauche','droite'].filter(k=>vis.includes(' '+k+' ')),but=['drapeau','green','fairway'].filter(k=>vis.includes(' '+k+' '));
+ if(cote.some(k=>!T().includes(' '+k+' '))||(but.length&&!but.some(k=>T().includes(' '+k+' '))))P.push(c.visee);
  return{t:P.join(' '),jete}}
-const CONSIGNE='Tu es Éole, caddie de golf. Tu tutoies le joueur. En une ou deux phrases courtes, à l\'oral, donne le club à jouer, puis la visée. Tu peux ajouter un seul détail parmi le vent, le dénivelé ou un obstacle. Reprends exactement le club, la visée et les chiffres donnés, n\'invente rien. Pas de liste, pas d\'emoji.';
-async function demander(s){
- if(occupe){moteur.interruptGenerate();await occupe.catch(()=>{})}
- const m=moteur,r=resume(s);if(!m)return null;
- const p=m.chat.completions.create({messages:[{role:'system',content:CONSIGNE},{role:'user',content:r}],temperature:.5,max_tokens:80});
- occupe=p;temoin(true);pil.textContent='IA : réfléchit';let trop=false;const t0=Date.now(),stop=setTimeout(()=>{trop=true;m.interruptGenerate()},LIMITE);
- try{const x=await p,sec=((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s',brut=((x.choices[0]&&x.choices[0].message.content)||'').replace(/["«»*#]/g,'').trim();
-  if(trop){note(`trou ${s.trou} : trop lent, coupée après ${sec}`);return null}
-  const N=nettoyer(brut,s,r);note(`trou ${s.trou} : réponse en ${sec}\n   brut : ${brut||'(vide)'}`+(N.jete.length?`\n   phrases retirées : ${N.jete.join(', ')}`:'')+`\n   dit : ${N.t||'(rien, voix enregistrée)'}`);return N.t}
- catch(e){note('erreur pendant la réponse : '+String(e&&(e.message||e)).slice(0,200));throw e}
- finally{clearTimeout(stop);if(occupe===p){occupe=null;temoin(false);pil.textContent=moteur?'IA : prête':'IA : coupée'}}}
-const LIMITE=12000;window.CADDIE_IA_DELAI=13000;
-window.CADDIE_IA=async s=>{if(moteur&&!charge)return demander(s);note(`trou ${s.trou} : IA pas chargée, voix enregistrée`);return null};
-/* page de test */
-const EX={trou:3,par:3,balle:{distance_drapeau_m:135,position:'tee',denivele_m:0},vent:{total_kmh:12,de_face_kmh:12,vers_la_droite_kmh:0},obstacles:[],conseil_calcule:{club:'Fer 7',visee:'Vise le centre du green.'},mes_clubs_m:{'Fer 6':150,'Fer 7':140,'Fer 8':130}};
-const ouvrir=()=>{maj();pan.hidden=false};pil.addEventListener('click',e=>{e.stopPropagation();ouvrir()});q('iaDia').addEventListener('click',ouvrir);
-q('iaX').addEventListener('click',()=>{pan.hidden=true});
-q('iaTest').addEventListener('click',async()=>{const b=q('iaTest');
- if(!window.speechSynthesis)note('test voix : ce navigateur n\'a pas de voix');
- else{let ok=false;speechSynthesis.cancel();const u=new SpeechSynthesisUtterance('Test de la voix.');u.lang='fr-FR';u.onstart=()=>{ok=libre=true;note('test voix : elle démarre. Si tu n\'entends rien, monte le son et coupe le mode silencieux.')};u.onerror=e=>{if(!ok)note('test voix : refusée ('+(e.error||'?')+')')};speechSynthesis.speak(u);setTimeout(()=>{if(!ok)note('test voix : elle n\'a pas démarré')},4000)}
- if(!moteur||charge){note('test IA : pas chargée. '+etat);return}
- b.disabled=true;b.textContent='L\'IA réfléchit…';await new Promise(r=>setTimeout(r,1800));
- try{const t=await demander(EX);if(t)window.CADDIE_LIRE(t)}catch(e){}b.disabled=false;b.textContent='Lancer le test'});
-q('iaCop').addEventListener('click',()=>{const t=`${navigator.userAgent}\nWebGPU : ${navigator.gpu?'oui':'non'} · modèle : ${lire(CLE)||'aucun'} · voix françaises : ${window.speechSynthesis?speechSynthesis.getVoices().filter(v=>/^fr/i.test(v.lang)).length:'?'}\n${etat}\n\n${J.join('\n')}`,b=q('iaCop');navigator.clipboard.writeText(t).then(()=>{b.textContent='Copié'},()=>{b.textContent='Copie impossible, fais une capture'}).finally(()=>setTimeout(()=>{b.textContent='Copier le rapport'},2500))});
-/* démarrage */
-if(lire(ESSAI)){temoin(false);ecrire(CLE,null);dire('La dernière fois, la page s\'est fermée pendant que l\'IA travaillait, sans doute par manque de mémoire. Je l\'ai désactivée. Essaie le modèle léger.');q('iaMod').value='leger';note('page fermée pendant le travail de l\'IA (mémoire ?), IA désactivée')}
-else if(choix){dire('Chargement de l\'IA…','chargement');setTimeout(charger,3000)}
-else dire('Gros téléchargement (plusieurs centaines de Mo) : fais-le en Wi-Fi, avant d\'aller au golf.');
-boutons()})();
+let deja=[],fil=[];
+window.CADDIE_IA=async s=>{if(!lire(CLE)){note('pas de serveur : voix enregistrée');return null}
+ try{const r=await appeler({situation:s,deja}),N=nettoyer(r.t,s);note(`trou ${s.trou} : réponse en ${r.s}\n   brut : ${r.t}`+(N.jete.length?`\n   retiré : ${N.jete.join(', ')}`:'')+`\n   dit : ${N.t||'(voix enregistrée)'}`);
+  if(N.t){deja.push(N.t);deja=deja.slice(-4);fil.push({moi:false,t:N.t})}return N.t}
+ catch(e){note(`trou ${s.trou} : ${e.message}, voix enregistrée`);throw e}};
+/* discussion */
+const afficher=()=>{q('iaFil').innerHTML='';fil.slice(-8).forEach(e=>{const p=document.createElement('p');p.textContent=e.t;if(e.moi)p.className='moi';q('iaFil').appendChild(p)});q('iaFil').scrollTop=1e6};
+pil.addEventListener('click',e=>{e.stopPropagation();pan.hidden=false;afficher();q('iaQ').focus()});
+q('iaX').addEventListener('click',()=>{pan.hidden=true;q('iaQ').blur()});
+let attente=false;
+pan.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const t=q('iaQ').value.trim();if(!t||attente)return;
+ debloquer();attente=true;q('iaQ').value='';const echanges=fil.slice(-6);fil.push({moi:true,t});afficher();
+ const p=document.createElement('p');p.textContent='…';q('iaFil').appendChild(p);q('iaFil').scrollTop=1e6;
+ try{const r=await appeler({situation:window.CADDIE_OU(),question:t,echanges});note(`question : ${t}\n   réponse en ${r.s} : ${r.t}`);fil.push({moi:false,t:r.t});window.CADDIE_LIRE(r.t)}
+ catch(x){note('question : '+x.message);fil.push({moi:false,t:x.message==='pas de serveur'?'Je ne suis pas encore connecté. Mets l\'adresse du serveur sur l\'écran d\'accueil.':'Je n\'ai pas de réseau pour te répondre.'})}
+ attente=false;afficher()});
+/* réglage et test */
+const EX={trou:3,par:3,nouveau_trou:false,balle:{distance_drapeau_m:135,position:'tee',denivele_m:0},vent:{total_kmh:12,de_face_kmh:12,vers_la_droite_kmh:0},obstacles:['Bunker à gauche entre 5 et 15 m du green'],conseil_calcule:{club:'Fer 6',detail:'Plein swing',visee:'Vise le centre du green.',conseils:['Vent de face : prends un club de plus.']},plan:['Fer 6'],mes_clubs_m:{'Fer 5':160,'Fer 6':150,'Fer 7':140}};
+q('iaUrl').value=lire(CLE)||'';dire(lire(CLE)?'Serveur enregistré. Éole utilise l\'IA quand il y a du réseau.':'Colle ici l\'adresse de ton serveur Cloudflare.');
+q('iaOn').addEventListener('click',async()=>{let u=q('iaUrl').value.trim();if(!u){ecrire(CLE,'');dire('IA coupée, voix enregistrée.');return}
+ if(!/^https?:/i.test(u))u='https://'+u;try{const x=new URL(u);if(x.protocol!=='https:')throw 0;u=x.href}catch(e){dire('Cette adresse n\'est pas valable.');return}
+ ecrire(CLE,u);q('iaUrl').value=u;const b=q('iaOn');b.disabled=true;dire('Test en cours…');
+ try{const t=await window.CADDIE_IA(EX);if(!t)throw new Error('réponse inutilisable');dire('Ça marche. Éole dit : '+t);window.CADDIE_LIRE(t)}
+ catch(e){dire('Échec : '+(/fetch|load|network/i.test(e.message)?'serveur injoignable. Vérifie l\'adresse, et que cette page est bien sur maxandrevscrn.github.io.':e.message+'.'))}
+ fil=[];deja=[];b.disabled=false});
+q('iaCop').addEventListener('click',()=>{const b=q('iaCop');navigator.clipboard.writeText(navigator.userAgent+'\n'+q('iaTxt').textContent+'\n\n'+J.join('\n')).then(()=>{b.textContent='Copié'},()=>{b.textContent='Copie impossible, fais une capture'}).finally(()=>setTimeout(()=>{b.textContent='Copier le rapport'},2500))});
+/* l'IA locale de l'essai précédent occupe de la place : on propose de l'effacer */
+if(window.caches)caches.keys().then(k=>{const L=k.filter(x=>/^webllm\//.test(x)),b=q('iaVide');if(!L.length)return;b.hidden=false;b.addEventListener('click',async()=>{await Promise.all(L.map(x=>caches.delete(x)));ecrire('caddie-simple-ia','');ecrire('caddie-simple-ia-essai','');b.hidden=true;dire('Ancienne IA effacée.')})}).catch(()=>{});
+})();
 </script>
 </body>
 </html>
