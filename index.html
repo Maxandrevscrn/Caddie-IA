@@ -2256,7 +2256,7 @@ const CLE='caddie-simple-serveur',LIMITE=12000,CLEV='caddie-simple-voix';window.
 const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ecrire=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const voix=document.querySelector('label[for=voice]');if(!voix)return;
 const box=document.createElement('div');box.id='iaBox';
-box.innerHTML='<b>Caddie IA · version 8</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><select id="iaVoix" aria-label="Voix d\'Éole"><option value="remy">Voix : Rémy</option><option value="henri">Voix : Henri</option><option value="vivienne">Voix : Vivienne</option><option value="tel">Voix du téléphone</option></select><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
+box.innerHTML='<b>Caddie IA · version 9</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><select id="iaVoix" aria-label="Voix d\'Éole"><option value="remy">Voix : Rémy</option><option value="henri">Voix : Henri</option><option value="vivienne">Voix : Vivienne</option><option value="tel">Voix du téléphone</option></select><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
 voix.after(box);
 const pil=document.createElement('button');pil.type='button';pil.id='iaPil';pil.textContent='Écrire à Éole';document.getElementById('map').appendChild(pil);
 const pan=document.createElement('div');pan.id='iaPan';pan.hidden=true;pan.setAttribute('role','dialog');pan.setAttribute('aria-label','Écrire à Éole');
@@ -2275,7 +2275,7 @@ async function appeler(corps){const u=lire(CLE);if(!u)throw new Error('pas de se
  catch(e){throw e.name==='AbortError'?new Error('trop lent'):e}finally{clearTimeout(tm)}}
 /* les noms courts deviennent des noms qu'on peut dire à voix haute */
 const DIT={PW:'Pitching Wedge',GW:'Gap Wedge',SW:'Sand Wedge',LW:'Lob Wedge'},dit=n=>DIT[String(n).trim().toUpperCase()]||n;
-const parlable=s=>{if(!s)return s;const x=JSON.parse(JSON.stringify(s)),c=x.conseil_calcule,m=t=>String(t).replace(/(\d) m\b/g,'$1 mètres').replace(/(\d) cm\b/g,'$1 centimètres').replace(/\b(PW|GW|SW|LW)\b/g,dit);c.club=dit(c.club);['detail','distance_jouee','visee'].forEach(k=>{if(c[k])c[k]=m(c[k])});c.conseils=(c.conseils||[]).map(m);x.obstacles=(x.obstacles||[]).map(m);x.plan=(x.plan||[]).map(dit);x.mes_clubs_m=Object.fromEntries(Object.entries(x.mes_clubs_m||{}).map(([k,v])=>[dit(k),v]));return x};
+const parlable=s=>{if(!s)return s;const x=JSON.parse(JSON.stringify(s)),c=x.conseil_calcule,m=t=>String(t).replace(/(\d) m(?![a-zà-ÿ])/gi,'$1 mètres').replace(/(\d) cm(?![a-zà-ÿ])/gi,'$1 centimètres').replace(/\b(PW|GW|SW|LW)\b/g,dit);c.club=dit(c.club);['detail','distance_jouee','visee'].forEach(k=>{if(c[k])c[k]=m(c[k])});c.conseils=(c.conseils||[]).map(m);x.obstacles=(x.obstacles||[]).map(m);x.plan=(x.plan||[]).map(dit);x.mes_clubs_m=Object.fromEntries(Object.entries(x.mes_clubs_m||{}).map(([k,v])=>[dit(k),v]));return x};
 const mots=x=>' '+x.toLowerCase().replace(/[^a-z0-9àâçéèêëîïôûùüÿœ]+/g,' ')+' ',phrases=t=>(t.match(/[^.!?…]+[.!?…]*/g)||[]).map(x=>x.trim()).filter(Boolean);
 /* une phrase qui donne le vent à l'envers ne passe jamais */
 function ventFaux(x,s){const T=mots(x),v=(s&&s.vent&&s.vent.sens)||'';if(!/ (vent|brise|souffle\w*|rafales?) /.test(T))return false;
@@ -2333,14 +2333,14 @@ async function converser(corps,{ctrl,surEntendu,surTexte,secours,fin}={}){const 
  const S0=parlable(window.CADDIE_OU());if(S0)S0.par='par '+S0.par;const t0=Date.now(),sec=()=>((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s';
  let dit=corps.question||'',genre='',tampon='',gardees=[],retirees=[],lot='',lots=0,v=null,quand='',modele='',vide=false,fini=false;
  const voix=()=>v||(v=window.CADDIE_FIL(secours||null,fin)),blague=()=>/blague|histoire|raconte|anecdote|devinette/i.test(dit);
- const garder=x=>{x=x.replace(/["«»*#_\[\]]/g,'').replace(/^\s*(Éole|Toi)\s*:\s*/,'').replace(/(\d) m\b/g,'$1 mètres').replace(/\b1 mètres/g,'1 mètre').replace(/\s+/g,' ').trim();if(!/[a-zà-ÿ0-9]/i.test(x))return;const T=mots(x);
+ const garder=x=>{x=x.replace(/["«»*#_\[\]]/g,'').replace(/^\s*(Éole|Toi)\s*:\s*/,'').replace(/(\d) m(?![a-zà-ÿ])/gi,'$1 mètres').replace(/(^|[^\d,.])1 mètres/g,'$11 mètre').replace(/\s+/g,' ').trim();if(!/[a-zà-ÿ0-9]/i.test(x))return;const T=mots(x);
   const non=FORMULE.test(T)?'formule':genre==='jeu'&&ventFaux(x,S0)?'vent à l\'envers':genre==='libre'&&!blague()&&RETOUR.test(T)&&!RETOUR.test(mots(dit))?'retour au jeu':gardees.length>=4?'trop long':'';
   if(non){retirees.push(non+' : '+x);return}gardees.push(x);lot+=(lot?' ':'')+x;if(surTexte)surTexte(dit,gardees.join(' '));
   if(!lots&&lot.length>=28){quand=sec();voix().ajoute(lot);lot='';lots++}};
  const decouper=tout=>{for(;;){const m=tampon.match(/^[\s\S]*?[.!?…]+(?=\s)/);if(!m)break;tampon=tampon.slice(m[0].length);garder(m[0])}if(tout&&tampon.trim()){garder(tampon);tampon=''}};
  const recu=x=>{if(x.erreur)throw new Error(x.erreur);if(x.entendu!==undefined){dit=x.entendu;vide=!!x.vide;note(`entendu en ${sec()} : ${dit||'(rien)'}`);if(!vide&&surEntendu)surEntendu(dit)}if(x.genre)genre=x.genre;if(x.texte){gardees=[x.texte];lot=x.texte;if(surTexte)surTexte(dit,x.texte)}if(x.m){tampon+=x.m;decouper()}if(x.fini){fini=true;modele=x.modele+(x.souci?', '+x.souci:'')}};
  try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...corps,flux:true,situation:S0,echanges:fil.slice(-8),qui:q('iaVoix').value,moment:new Date().toLocaleString('fr-BE',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}),signal:c.signal});
-  if(!/ndjson/.test(r.headers.get('Content-Type')||'')){const x=await r.json().catch(()=>({}));throw new Error(r.ok?'serveur trop ancien, mets la version 8':x.erreur||'réponse '+r.status)}
+  if(!/ndjson/.test(r.headers.get('Content-Type')||'')){const x=await r.json().catch(()=>({}));throw new Error(r.ok?'serveur trop ancien, mets la version 9':x.erreur||'réponse '+r.status)}
   const l=r.body.getReader(),D=new TextDecoder();let reste='';for(;;){const{done,value}=await l.read();veille();reste+=done?'\n':D.decode(value,{stream:true});const L=reste.split('\n');reste=L.pop();L.forEach(y=>{if(y.trim())recu(JSON.parse(y))});if(done)break}
   if(vide)return{vide:true};decouper(true);
   if(genre!=='fin'&&!gardees.length){if(!fini&&!retirees.length)throw new Error('réponse vide');const t=retirees.some(x=>/^vent/.test(x))?`Le vent est ${S0.vent.sens}.`:genre==='libre'?'Je préfère vous laisser le dernier mot.':'Je ne saurais vous dire.';gardees=[t];lot=t;if(surTexte)surTexte(dit,t)}
@@ -2352,7 +2352,7 @@ let attente=false;
 pan.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const t=q('iaQ').value.trim();if(!t||attente)return;
  debloquer();attente=true;q('iaQ').value='';const bulle=(x,moi)=>{const p=document.createElement('p');p.textContent=x;if(moi)p.className='moi';q('iaFil').appendChild(p);q('iaFil').scrollTop=1e6;return p};afficher();bulle(t,true);const a=bulle('…');
  try{await converser({question:t},{surTexte:(_,x)=>{a.textContent=x;q('iaFil').scrollTop=1e6}});afficher()}
- catch(x){note('question : '+x.message);a.textContent=x.message==='pas de serveur'?'Je ne suis pas encore connecté. Il manque l\'adresse du serveur sur l\'écran d\'accueil.':/version 8/.test(x.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 8.':'Je n\'arrive pas à vous répondre, le réseau me fait défaut.'}
+ catch(x){note('question : '+x.message);a.textContent=x.message==='pas de serveur'?'Je ne suis pas encore connecté. Il manque l\'adresse du serveur sur l\'écran d\'accueil.':/version 9/.test(x.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 9.':'Je n\'arrive pas à vous répondre, le réseau me fait défaut.'}
  attente=false});
 
 /* ==== conversation à voix haute : toucher la sphère ====
@@ -2389,7 +2389,7 @@ async function tour(suite){const n=++V.n;window.CADDIE_OCCUPE=true;V.etat='ecout
    fin:()=>{if(n===V.n)setTimeout(()=>{if(n===V.n)fini==='fin'?quitter():tour(true)},0)}});
   if(n!==V.n)return;if(r.vide){V.etat='repos';CV.repos();sousTitre('','Pardon, je n\'ai pas compris.');aide('Touchez la sphère pour répéter');return}
   fini=r.genre}
- catch(e){if(n!==V.n)return;V.n++;note('conversation : '+e.message);window.CADDIE_STOP();V.etat='repos';CV.repos();sousTitre('',/version 8/.test(e.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 8.':'Pardonnez-moi, le réseau me fait défaut.');aide('Touchez la sphère pour réessayer')}}
+ catch(e){if(n!==V.n)return;V.n++;note('conversation : '+e.message);window.CADDIE_STOP();V.etat='repos';CV.repos();sousTitre('',/version 9/.test(e.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 9.':'Pardonnez-moi, le réseau me fait défaut.');aide('Touchez la sphère pour réessayer')}}
 const parler=()=>{sousTitre('','');if(V.etat==='ecoute'){if(V.fin)V.fin(true);return}if(V.etat==='reflexion')return;V.n++;if(V.ctrl)V.ctrl.abort();window.CADDIE_STOP();tour()};
 window.CADDIE_FERMER=()=>{V.n++;if(V.ctrl)V.ctrl.abort();if(V.fin)V.fin(false);CV.mic=null;V.etat='repos';window.CADDIE_STOP();CV.repos();window.CADDIE_OCCUPE=false};
 const majParler=()=>{window.CADDIE_PARLER=lire(CLE)&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia?parler:null};majParler();
