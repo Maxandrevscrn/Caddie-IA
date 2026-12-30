@@ -749,7 +749,7 @@ function advise(d,lie,h){
  const K=ppK(S.holes.indexOf(h))||0;
  if((h.par===3&&lie==='tee')||need<=max.d+5){
   let best=0;b.forEach((c,j)=>{if(Math.abs(c.d-need)<Math.abs(b[best].d-need))best=j});
-  let c=b[best];if(c.d<need-2&&front(h)&&best>0)c=b[best-1];
+  let c=b[best];if(best>0&&(c.d<need-4||(c.d<need-2&&front(h))))c=b[best-1]; /* trop court : le club au-dessus, joué souple, plutôt que de forcer */
   if(K>=1&&!(h.par===3&&lie==='tee')&&c.d>=140){
    const wz=(h.obs||[]).filter(o=>(o.t==='eau'||o.t==='ob')&&lohi(o)[0]<=30),deep=lie==='rough-epais'||lie==='bunker-fw';
    if(h.F==='eau'||wz.length||deep){
@@ -846,7 +846,7 @@ function custom(h,G,d,lie){
  if(onG&&cd>=10){const r=advise(Math.round(cd),lie,h);if(r&&r.green)return Object.assign(r,{custom:1,lie,carry:cd,remain:0,note:'Cible choisie à la main sur le green.'})}
  if(rem<8||cd<10)return null;
  const f=fac(h),lf=LIEF[lie]||1,b=bag(lie);if(!b.length)return null;
- const need=cd*f/lf;let c=b[0];b.forEach(x=>{if(Math.abs(x.d-need)<Math.abs(c.d-need))c=x});
+ const need=cd*f/lf;let c=b[0];b.forEach(x=>{if(Math.abs(x.d-need)<Math.abs(c.d-need))c=x});if(c.d<need-4){const p=b[b.indexOf(c)-1];if(p)c=p}
  const zone=hz(h,rem-10,rem+10).filter(o=>o.t!=='arbres');
  return{d,green:0,club:c,carry:cd,need,remain:rem,f,lay:true,custom:1,lie,note:zone.length?`Attention : ${desc(zone[0]).toLowerCase()}, près de ta cible.`:'Cible choisie à la main.'};
 }
@@ -932,8 +932,8 @@ function rd(r,h){
  if(!r)return null;
  let sub,plays;
  if(r.short){sub=r.kind;plays=`Il reste ${Math.round(r.d)} m`}
- else if(r.custom){const diff=r.club.d-r.need;sub=diff>8?`Swing contrôlé, environ ${Math.round(r.need/r.club.d*100)} %`:diff<-4?'Plein swing, ta cible est un peu loin pour ce club':'Plein swing';plays=r.green?`Ta cible sur le green est à ${Math.round(r.carry)} m (ça joue comme ${Math.round(r.need)} m)`:`Ta cible est à ${Math.round(r.carry)} m (ça joue comme ${Math.round(r.need)} m), il restera ${Math.round(r.remain)} m`}
- else if(r.green){const diff=r.club.d-r.need;sub=diff>8?`Swing contrôlé, environ ${Math.round(r.need/r.club.d*100)} %`:diff<-4?'Plein swing, il te manque un peu de longueur':'Plein swing';plays=`Ça joue comme ${Math.round(r.need)} m`}
+ else if(r.custom){const diff=r.club.d-r.need;sub=diff>8?`Swing contrôlé, environ ${Math.round(r.need/r.club.d*100)} %`:diff>3?'Swing souple, sans forcer':diff<-4?'Plein swing, ta cible est un peu loin pour ce club':'Plein swing';plays=r.green?`Ta cible sur le green est à ${Math.round(r.carry)} m (ça joue comme ${Math.round(r.need)} m)`:`Ta cible est à ${Math.round(r.carry)} m (ça joue comme ${Math.round(r.need)} m), il restera ${Math.round(r.remain)} m`}
+ else if(r.green){const diff=r.club.d-r.need;sub=diff>8?`Swing contrôlé, environ ${Math.round(r.need/r.club.d*100)} %`:diff>3?'Swing souple, sans forcer':diff<-4?'Plein swing, il te manque un peu de longueur':'Plein swing';plays=`Ça joue comme ${Math.round(r.need)} m`}
  else{sub=r.lay?'Coup de placement':'Le plus loin possible';plays=`Porte environ ${Math.round(r.carry)} m, il restera ${Math.round(r.remain)} m`}
  const off=r.short?0:aim(h,r);
  const at=r.short?['le drapeau','du drapeau']:r.green?(attack(h,r.d)?['le drapeau','du drapeau']:['le centre du green','du centre du green']):['le milieu du fairway','du milieu du fairway'];
@@ -1161,6 +1161,19 @@ function vxTalk(){if(!S||!S.voice||S.comp||document.body.dataset.p!=='trou'||!S.
      window.CADDIE_IA = async situation => "Fer 7, vise le centre du green.";
    Si elle échoue, ne rend rien ou tarde trop (8 secondes, ou window.CADDIE_IA_DELAI), les phrases enregistrées prennent le relais.
    Ne mets jamais une clé d'API dans ce fichier : il est public sur GitHub Pages. */
+/* un verdict déjà calculé par club : l'IA n'a plus rien à estimer.
+   etat : court, plein, souple, controle, long (trop long), porte (coup de placement), non (à ne pas jouer d'ici) */
+function verdicts(h){const r=plan()[0];if(!r||r.short)return[];const f=fac(h),lf=LIEF[h.lie]||1,ok=bag(h.lie),d=r.custom?r.carry:r.d,vise=r.custom?'la cible':'le green',
+  need=r.need!=null?r.need:(d*f+EV(h))/lf,R=x=>Math.round(x);
+ return S.clubs.filter(c=>+c.d>0&&String(c.n).trim()).map(c=>{const n=c.n,p=need/c.d,wedge=/^(pw|gw|sw|lw)$|wedge/i.test(n),Le=/^h/i.test(n)?"L'":'Le ',o=(etat,t)=>({club:n,etat,verdict:Le+n+' '+t});
+  if(!ok.includes(c))return o('non',h.lie==='fairway'||h.lie==='rough'?"est trop risqué d'ici, sans tee":"est trop risqué dans cette position");
+  if(c.d<need-4){const cr=c.d*lf/f,reste=Math.max(0,d-cr);if(!r.green&&!r.custom){const z=hz(h,reste-10,reste+10)[0];return o('porte',`porte environ ${R(cr)} m et laisse environ ${R(reste)} m${z?`, mais tombe à hauteur d'un obstacle : ${desc(z).toLowerCase()}`:''}`)}
+   return o('court',`est trop court d'environ ${Math.max(1,R(reste))} m, même bien frappé`)}
+  if(p>=.97)return o('plein',`atteint ${vise} avec un swing normal`);
+  if((wedge&&p>=.35)||(r.green&&n===r.club.n))return o('souple',`atteint ${vise} avec un ${wedge?'geste dosé':'swing souple'}, à environ ${R(p*100)} %`);
+  if(p>=.85)return o('souple',`atteint ${vise} avec un swing souple, à environ ${R(p*100)} %`);
+  if(p>=.7)return o('controle',`atteint ${vise} s'il est retenu à environ ${R(p*100)} %, plus délicat à doser`);
+  return o('long',`est beaucoup trop long pour ce coup`)})}
 /* le vent en toutes lettres : un nombre négatif « de face » (donc dans le dos) était lu à l'envers par l'IA.
    C.head > 0 : de face ; C.cross > 0 : il pousse de la gauche vers la droite */
 function ventEnMots(C){const k=Math.round(C.tot),a=Math.abs(C.head),b=Math.abs(C.cross);if(k<3)return{force_kmh:k,sens:'pas de vent notable'};
@@ -1172,9 +1185,9 @@ function caddieSituation(h,x,d,neuf){const C=comp(h),w=S.wx,p=VX.prev,sc=neuf&&p
   vent:ventEnMots(C),
   temperature_c:Number.isFinite(+S.temp)?+S.temp:null,pluie_mm:w?w.mm:null,
   obstacles:(h.obs||[]).map(desc),
-  conseil_calcule:{club:x.name,detail:x.sub,distance_jouee:x.plays,visee:x.aimT,risque:x.kl,conseils:x.tips},
+  conseil_calcule:{club:x.name,detail:x.sub.replace(/^Le plus loin possible$/,'Swing complet, sans forcer'),distance_jouee:x.plays,visee:x.aimT,risque:x.kl,conseils:x.tips},
   plan:plan().map(s=>s.club.n),putt:gr?gr.putt:null,
-  mes_clubs_m:Object.fromEntries(S.clubs.filter(c=>+c.d>0).map(c=>[c.n,+c.d])),
+  clubs:verdicts(h),mes_clubs_m:Object.fromEntries(S.clubs.filter(c=>+c.d>0).map(c=>[c.n,+c.d])),
   score_trou_precedent:sc&&sc.s?{trou:p+1,par:S.holes[p].par,coups:sc.s,putts:sc.p}:null,
   joueur:{index:S.hi??null,sexe:(S.prof&&S.prof.civ)||null}}}
 function vxDire(h,x,d,neuf,st){
@@ -1202,7 +1215,7 @@ function vxFil(secours,fin){vxHush();const n=VX.n,F=[];let clos=false,i=0,attend
  return{ajoute(t){if(n!==VX.n||!t)return;const b=tel?null:window.CADDIE_SON(t).then(x=>vxCtx().decodeAudioData(x));if(b)b.catch(()=>{});F.push({t,b});if(attend)jouer()},clore(){clos=true;if(attend)jouer()}}}
 /* la première phrase d'un côté, la suite de l'autre : il commence à parler plus tôt */
 function vxParole(t,secours,fin){const f=vxFil(secours,fin),P=(t.match(/[^.!?…]+[.!?…]*/g)||[t]).map(x=>x.trim()).filter(Boolean);let k=1;while(k<P.length&&P.slice(0,k).join(' ').length<28)k++;f.ajoute(P.slice(0,k).join(' '));f.ajoute(P.slice(k).join(' '));f.clore()}
-window.CADDIE_FIL=vxFil;window.CADDIE_LIRE=vxParole;window.CADDIE_CTX=vxCtx;window.CADDIE_STOP=vxHush;
+window.CADDIE_FIL=vxFil;window.CADDIE_VU=()=>{const h=H(),st=plan()[0],x=st&&rd(st,h);if(x)VX.key=[S.h,x.name,Math.round(+h.dist||0),h.lie].join('|')};window.CADDIE_LIRE=vxParole;window.CADDIE_CTX=vxCtx;window.CADDIE_STOP=vxHush;
 window.CADDIE_OU=()=>{const h=H(),st=plan()[0],x=st&&rd(st,h);return x?caddieSituation(h,x,Math.round(+h.dist||0),false):null};
 /* ========================================================= */
 /* distance arrondie à la phrase enregistrée la plus proche : par 5 jusqu'à 200 m, puis par 10 */
@@ -2256,7 +2269,7 @@ const CLE='caddie-simple-serveur',LIMITE=12000,CLEV='caddie-simple-voix';window.
 const lire=k=>{try{return localStorage.getItem(k)}catch(e){return null}},ecrire=(k,v)=>{try{v?localStorage.setItem(k,v):localStorage.removeItem(k)}catch(e){}};
 const voix=document.querySelector('label[for=voice]');if(!voix)return;
 const box=document.createElement('div');box.id='iaBox';
-box.innerHTML='<b>Caddie IA · version 9</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><select id="iaVoix" aria-label="Voix d\'Éole"><option value="remy">Voix : Rémy</option><option value="henri">Voix : Henri</option><option value="vivienne">Voix : Vivienne</option><option value="tel">Voix du téléphone</option></select><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
+box.innerHTML='<b>Caddie IA · version 11</b><p id="iaTxt" role="status"></p><input id="iaUrl" type="url" inputmode="url" autocapitalize="off" autocorrect="off" spellcheck="false" placeholder="https://….workers.dev" aria-label="Adresse du serveur du caddie"><select id="iaVoix" aria-label="Voix d\'Éole"><option value="remy">Voix : Rémy</option><option value="henri">Voix : Henri</option><option value="vivienne">Voix : Vivienne</option><option value="tel">Voix du téléphone</option></select><div class="row"><button type="button" id="iaOn">Enregistrer et tester</button><button type="button" id="iaCop">Copier le rapport</button><button type="button" id="iaVide" hidden>Effacer l\'ancienne IA téléchargée</button></div><pre id="iaJ" aria-live="polite"></pre>';
 voix.after(box);
 const pil=document.createElement('button');pil.type='button';pil.id='iaPil';pil.textContent='Écrire à Éole';document.getElementById('map').appendChild(pil);
 const pan=document.createElement('div');pan.id='iaPan';pan.hidden=true;pan.setAttribute('role','dialog');pan.setAttribute('aria-label','Écrire à Éole');
@@ -2275,8 +2288,23 @@ async function appeler(corps){const u=lire(CLE);if(!u)throw new Error('pas de se
  catch(e){throw e.name==='AbortError'?new Error('trop lent'):e}finally{clearTimeout(tm)}}
 /* les noms courts deviennent des noms qu'on peut dire à voix haute */
 const DIT={PW:'Pitching Wedge',GW:'Gap Wedge',SW:'Sand Wedge',LW:'Lob Wedge'},dit=n=>DIT[String(n).trim().toUpperCase()]||n;
-const parlable=s=>{if(!s)return s;const x=JSON.parse(JSON.stringify(s)),c=x.conseil_calcule,m=t=>String(t).replace(/(\d) m(?![a-zà-ÿ])/gi,'$1 mètres').replace(/(\d) cm(?![a-zà-ÿ])/gi,'$1 centimètres').replace(/\b(PW|GW|SW|LW)\b/g,dit);c.club=dit(c.club);['detail','distance_jouee','visee'].forEach(k=>{if(c[k])c[k]=m(c[k])});c.conseils=(c.conseils||[]).map(m);x.obstacles=(x.obstacles||[]).map(m);x.plan=(x.plan||[]).map(dit);x.mes_clubs_m=Object.fromEntries(Object.entries(x.mes_clubs_m||{}).map(([k,v])=>[dit(k),v]));return x};
+const parlable=s=>{if(!s)return s;const x=JSON.parse(JSON.stringify(s)),c=x.conseil_calcule,m=t=>adresse(String(t)).replace(/(\d) m(?![a-zà-ÿ])/gi,'$1 mètres').replace(/(\d) cm(?![a-zà-ÿ])/gi,'$1 centimètres').replace(/\b(PW|GW|SW|LW)\b/g,dit);c.club=dit(c.club);['detail','distance_jouee','visee'].forEach(k=>{if(c[k])c[k]=m(c[k])});c.conseils=(c.conseils||[]).map(m);x.obstacles=(x.obstacles||[]).map(m);x.plan=(x.plan||[]).map(dit);x.clubs=(x.clubs||[]).map(k=>({club:dit(k.club),etat:k.etat,verdict:m(k.verdict)}));if(x.putt)x.putt=adresse(m(x.putt));x.mes_clubs_m=Object.fromEntries(Object.entries(x.mes_clubs_m||{}).map(([k,v])=>[dit(k),v]));return x};
 const mots=x=>' '+x.toLowerCase().replace(/[^a-z0-9àâçéèêëîïôûùüÿœ]+/g,' ')+' ',phrases=t=>(t.match(/[^.!?…]+[.!?…]*/g)||[]).map(x=>x.trim()).filter(Boolean);
+/* ---- vous ou tu ---- Les textes de l'appli tutoient, et l'IA imite ce qu'elle lit : tout passe en « vous » à l'aller
+   et au retour, sauf si le joueur a dit qu'on pouvait le tutoyer. */
+const CLET='caddie-simple-tu',tu=()=>lire(CLET)==='1',tv=(a,b)=>tu()?a:b;
+const IRR={es:'êtes',as:'avez',peux:'pouvez',veux:'voulez',dois:'devez',vas:'allez',fais:'faites',dis:'dites',prends:'prenez',mets:'mettez',perds:'perdez',sais:'savez',vois:'voyez',crois:'croyez',tiens:'tenez',viens:'venez',reviens:'revenez',reçois:'recevez',sens:'sentez',pars:'partez',sors:'sortez',attends:'attendez',suis:'suivez',réussis:'réussissez',choisis:'choisissez',finis:'finissez',connais:'connaissez'};
+const IMP={vise:'visez',dose:'dosez',laisse:'laissez',garde:'gardez',joue:'jouez',tape:'tapez',frappe:'frappez',place:'placez',reste:'restez',règle:'réglez',oublie:'oubliez',évite:'évitez',force:'forcez',pense:'pensez',compte:'comptez',swingue:'swinguez',respire:'respirez',accompagne:'accompagnez',cherche:'cherchez',utilise:'utilisez',assure:'assurez',profite:'profitez',regarde:'regardez',essaie:'essayez',accepte:'acceptez',contente:'contentez',avance:'avancez',recule:'reculez',baisse:'baissez',concentre:'concentrez',déplace:'déplacez',prends:'prenez',mets:'mettez',fais:'faites',va:'allez',sors:'sortez',choisis:'choisissez',tiens:'tenez',attends:'attendez',sois:'soyez',aie:'ayez'};
+const LET='a-zà-ÿœ',maj=(m,x)=>m[0]===m[0].toUpperCase()?x[0].toUpperCase()+x.slice(1):x;
+Object.assign(IRR,{cours:'courez',bats:'battez',réfléchis:'réfléchissez',ralentis:'ralentissez',saisis:'saisissez',agis:'agissez',ouvres:'ouvrez',envoies:'envoyez',essaies:'essayez',appuies:'appuyez',ennuies:'ennuyez',préfères:'préférez',espères:'espérez',répètes:'répétez',gères:'gérez',récupères:'récupérez',accélères:'accélérez',achètes:'achetez',lèves:'levez',enlèves:'enlevez',mènes:'menez',ramènes:'ramenez',appelles:'appelez',rappelles:'rappelez',jettes:'jetez'});
+const conj=v=>IRR[v]||(/[^m]ras$/.test(v)?v.slice(0,-2)+'ez':/[rtnlsvçg]e?ais$/.test(v)?v.slice(0,-3)+'iez':/ds$/.test(v)?v.slice(0,-1)+'ez':/..es$/.test(v)&&!/^(des|les|mes|ses|très|toutes)$/.test(v)?v.slice(0,-2)+'ez':v);
+const ordre=v=>IMP[v]||IRR[v]||IRR[v+'s']||(/ds$/.test(v)?v.slice(0,-1)+'ez':/e$/.test(v)?v+'z':v);
+const KI=Object.keys(IMP).join('|'),R1=new RegExp(`(^\\s*|[.:;!?…(]\\s*|,\\s+|\\b(?:puis|donc|alors|ou|mais)\\s+)(${KI})(?![${LET}])(?!\\s+(?:au\\s|courte?s?\\s))(?<!reste(?=\\s+\\d))`,'gi'),R4=new RegExp(`(,\\s+et\\s+)(${KI.replace(/\|?\b(reste|va|force)\b/g,'')})(?![${LET}])`,'gi'),R2=new RegExp(`(\\bne\\s+|\\bn')(${KI})(?=\\s+(?:pas|jamais|plus|rien)\\b)`,'gi'),R3=new RegExp(`([${LET}]+ez\\b[^.!?]*?\\bet\\s+)(${KI})(?![${LET}])(?!\\s+\\d)`,'gi');
+/* recit : dans le bavardage, « il pose sa balle, regarde le ciel » n'est pas un ordre */
+function vous(t,recit){let x=String(t).replace(new RegExp(`([${LET}]+)-(?:t-)?tu(?![${LET}])`,'gi'),(m,v)=>maj(v,conj(v.toLowerCase()))+'-vous').replace(new RegExp(`([${LET}]+)-toi(?![${LET}])`,'gi'),(m,v)=>maj(v,ordre(v.toLowerCase()))+'-vous').replace(new RegExp(`(^\\s*|[.:;!?…]\\s*)(ne\\s+)(te\\s+|t')([${LET}]+)(?=\\s+(?:pas|jamais|plus)\\b)`,'gi'),(m,a,n,te,v)=>a+n+'vous '+ordre(v.toLowerCase()));x=x.replace(new RegExp(`(^|[^${LET}])(tu|t')\\s*(ne\\s+|n'|le\\s+|la\\s+|les\\s+|l')?((?:me|te)\\s+|t')?((?:en|y)\\s+)?([${LET}]+)`,'gi'),(m,a,p,ne,te,en,v)=>p.toLowerCase()==="t'"&&!/^(es|as|auras|aurais)$/i.test(v)?m:a+maj(p,'vous ')+(ne||'')+(te?(/^m/i.test(te)?te:'vous '):'')+(en||'')+conj(v.toLowerCase()));
+ x=x.replace(R2,(m,a,v)=>a+IMP[v.toLowerCase()]).replace(R1,(m,a,v)=>recit&&/[,a-z]/i.test(a)?m:a+maj(v,IMP[v.toLowerCase()])).replace(R4,(m,a,v)=>recit?m:a+IMP[v.toLowerCase()]).replace(R3,(m,a,v)=>a+IMP[v.toLowerCase()]).replace(R3,(m,a,v)=>a+IMP[v.toLowerCase()]);
+ return x.replace(new RegExp(`((?:(?:le|un|du|ce|au|de|quel)\\s+)?)(?<![${LET}])(toi|te|ton|ta|tes)(?![${LET}])`,'gi'),(m,a,w)=>/^(le|un|du|ce|au|quel)\s/i.test(a)&&/^ton$/i.test(w)?m:a+maj(w,{toi:'vous',te:'vous',ton:'votre',ta:'votre',tes:'vos'}[w.toLowerCase()])).replace(new RegExp(`(^|[^${LET}])t'(?=[${LET}])`,'gi'),(m,a)=>a+'vous ')}
+const adresse=(t,recit)=>tu()?t:vous(t,recit);
 /* une phrase qui donne le vent à l'envers ne passe jamais */
 function ventFaux(x,s){const T=mots(x),v=(s&&s.vent&&s.vent.sens)||'';if(!/ (vent|brise|souffle\w*|rafales?) /.test(T))return false;
  const face=/ (de face|en face|contre (vous|nous|toi)|contraire|debout|(vous|nous) revient) /.test(T),dos=/ (dans (le|votre|notre) dos|arrière|derrière) /.test(T);
@@ -2300,13 +2328,20 @@ function alleger(s){const c=s.conseil_calcule,putt=c.club==='Putter',d=s.balle.d
  else if(T.some(general)){sujet='la suite du trou';info=cle=T.find(general)}
  if(cle)mem.dits.add(cle);
  x.a_mentionner=sujet?{sujet,info}:'rien : contente-toi du club et de la visée, en une phrase';return x}
+/* un caddie ne demande jamais de forcer */
+const force=y=>{const T=mots(y);return!parleVent(y)&&/ (très|plus|assez|bien) fort | (forcer|forcez|force|appuyer|appuyez) | à fond /.test(T)&&!/ (sans|pas|jamais|rien|inutile|évit\w*|plutôt que|au lieu) /.test(T)};
+/* un seul club nommé dans la phrase : si elle contredit le calcul, c'est le calcul qui parle */
+const CHI={un:1,deux:2,trois:3,quatre:4,cinq:5,six:6,sept:7,huit:8,neuf:9},chiffres=t=>mots(t).replace(/ (fer|bois|hybride) (un|deux|trois|quatre|cinq|six|sept|huit|neuf)(?= )/g,(m,a,b)=>` ${a} ${CHI[b]}`);
+function contredit(y,s){const T=chiffres(y),K=(s&&s.clubs||[]).filter(k=>T.includes(mots(k.club)));if(K.length!==1)return null;const k=K[0],e=k.etat;
+ const nie=/ pas (vraiment |du tout |si )?(trop|court|long)/.test(T),court=!nie&&/ trop courte?s? | pas assez (long|de) | insuffisant| ne (suffit|suffira|suffirait|passera?|portera?) pas | n (atteint|atteindra|atteindrait|atteindrez|arrivera|arriverez) | (manque|manquera|manquerait) /.test(T),long=!nie&&/ trop longue?s? | dépass| trop loin /.test(T),oui=nie?/ court/.test(T)&&e==='court'||/ long/.test(T)&&e==='long':/ (parfait|idéal|bon choix|suffit|suffira|atteindra|atteint|conviendra|convient) /.test(T)&&!/ (ne|n) /.test(T);
+ return(court&&!['court','porte'].includes(e))||(long&&!['long','controle','porte'].includes(e))||(oui&&['court','non','long'].includes(e))||(force(y))?k.verdict+'.':null}
 /* on retire aussi une phrase qui cite un autre club, un chiffre inconnu ou une autre cible, et on complète si besoin */
-function nettoyer(t,s,x){const ventOK=x.a_mentionner&&x.a_mentionner.sujet==='le vent',c=s.conseil_calcule,club=mots(c.club),vis=mots(c.visee),nb=mots(JSON.stringify([s,x])).match(/\d+/g)||[],permis=[club,...s.plan.map(mots)],autres=Object.keys(s.mes_clubs_m).map(mots).filter(k=>!permis.includes(k)),jete=[];
+function nettoyer(t,s,x){t=adresse(t).replace(/,?\s+(à fond|le plus fort possible|de toutes (vos|tes) forces)(?=[,.!; ])/gi,'');const ventOK=x.a_mentionner&&x.a_mentionner.sujet==='le vent',c=s.conseil_calcule,club=mots(c.club),vis=mots(c.visee),nb=mots(JSON.stringify([s,x])).match(/\d+/g)||[],permis=[club,...s.plan.map(mots)],autres=Object.keys(s.mes_clubs_m).map(mots).filter(k=>!permis.includes(k)),jete=[];
  const but=['drapeau','green','fairway','trou'].filter(k=>vis.includes(' '+k+' ')),cote=['gauche','droite'].filter(k=>vis.includes(' '+k+' '));
- const P=phrases(t).filter(y=>{const x=y,T=mots(y),V=/ (vise|visée|viser|visez|visons) /.test(T),non=!ventOK&&parleVent(x)?'vent inutile ici':ventFaux(x,s)?'vent à l\'envers':autres.some(k=>T.includes(k))?'autre club':(T.match(/\d+/g)||[]).some(n=>!nb.includes(n))?'chiffre inventé':V&&['gauche','droite'].some(k=>T.includes(' '+k+' ')&&!cote.includes(k))?'mauvais côté':V&&but.length&&['drapeau','green','fairway'].some(k=>T.includes(' '+k+' ')&&!but.includes(k))?'mauvaise cible':'';if(non)jete.push(non);return !non}).filter(y=>!(c.club==='Putter'&&/ (prenez|prends|sortez|sors|utilisez) (le|votre|ton) putter /.test(mots(y)))).slice(0,c.club==='Putter'?2:4);
- if(!P.length)return c.club==='Putter'?{t:c.visee.replace(/^Vise /,'Visez '),jete}:{t:null,jete};
- const T=()=>mots(P.join(' ')),putt=c.club==='Putter',manqueClub=!putt&&!T().includes(club),manqueVis=cote.some(k=>!T().includes(' '+k+' '))||(but.length&&!but.some(k=>T().includes(' '+k+' '))),v=c.visee.replace(/^Vise /,''),le=/^h/i.test(c.club)?"l'":'le ';
- if(manqueClub&&manqueVis)P.push('Prenez '+le+c.club+' et visez '+v);else if(manqueClub)P.push('Ce sera donc '+le+c.club+'.');else if(manqueVis)P.push('Visez '+v);
+ const P=phrases(t).filter(y=>{const x=y,T=mots(y),V=/ (vise|visée|viser|visez|visons) /.test(T),non=!ventOK&&parleVent(x)?'vent inutile ici':ventFaux(x,s)?'vent à l\'envers':autres.some(k=>T.includes(k))?'autre club':(T.match(/\d+/g)||[]).some(n=>!nb.includes(n))?'chiffre inventé':V&&['gauche','droite'].some(k=>T.includes(' '+k+' ')&&!cote.includes(k))?'mauvais côté':V&&but.length&&['drapeau','green','fairway'].some(k=>T.includes(' '+k+' ')&&!but.includes(k))?'mauvaise cible':force(y)?'forcer':'';if(non)jete.push(non);return !non}).filter(y=>!(c.club==='Putter'&&/ (prenez|prends|sortez|sors|utilisez) (le|votre|ton) putter /.test(mots(y)))).slice(0,c.club==='Putter'?2:4);
+ if(!P.length)return c.club==='Putter'?{t:c.visee,jete}:{t:null,jete};
+ const T=()=>mots(P.join(' ')),putt=c.club==='Putter',manqueClub=!putt&&!T().includes(club),manqueVis=cote.some(k=>!T().includes(' '+k+' '))||(but.length&&!but.some(k=>T().includes(' '+k+' '))),v=c.visee.replace(/^Vise[z]? /,''),le=/^h/i.test(c.club)?"l'":'le ';
+ if(manqueClub&&manqueVis)P.push(tv('Prends ','Prenez ')+le+c.club+tv(' et vise ',' et visez ')+v);else if(manqueClub)P.push('Ce sera donc '+le+c.club+'.');else if(manqueVis)P.push(tv('Vise ','Visez ')+v);
  return{t:P.join(' '),jete}}
 /* son de la voix, fabriqué par le serveur */
 const sons=new Map();
@@ -2318,32 +2353,37 @@ q('iaVoix').value=lire(CLEV)||'remy';if(!q('iaVoix').value)q('iaVoix').value='re
 q('iaVoix').addEventListener('change',()=>{ecrire(CLEV,q('iaVoix').value);reglerVoix();if(lire(CLE))window.CADDIE_LIRE('Bonjour. Éole, à votre service. Le vent est capricieux, mais nous en avons vu d\'autres.')});
 let deja=[],fil=[];
 window.CADDIE_IA=async s=>{s=parlable(s);if(!lire(CLE)){note('pas de serveur : voix enregistrée');return null}
- try{const x=alleger(s),r=await appeler({situation:x,deja,qui:q('iaVoix').value}),N=nettoyer(r.t,s,x);note(`trou ${s.trou}, sujet : ${x.a_mentionner.sujet||'aucun'} : réponse en ${r.s}\n   brut : ${r.t}`+(N.jete.length?`\n   retiré : ${N.jete.join(', ')}`:'')+`\n   dit : ${N.t||'(voix enregistrée)'}`);
+ try{const x=alleger(s),r=await appeler({situation:x,deja,qui:q('iaVoix').value,tu:tu()}),N=nettoyer(r.t,s,x);note(`trou ${s.trou}, sujet : ${x.a_mentionner.sujet||'aucun'} : réponse en ${r.s}\n   brut : ${r.t}`+(N.jete.length?`\n   retiré : ${N.jete.join(', ')}`:'')+`\n   dit : ${N.t||'(voix enregistrée)'}`);
   if(N.t){deja.push(N.t);deja=deja.slice(-4);fil.push({moi:false,t:N.t,g:true})}return N.t}
  catch(e){note(`trou ${s.trou} : ${e.message}, voix enregistrée`);throw e}};
 /* discussion */
 const afficher=()=>{q('iaFil').innerHTML='';fil.slice(-8).forEach(e=>{const p=document.createElement('p');p.textContent=e.t;if(e.moi)p.className='moi';q('iaFil').appendChild(p)});q('iaFil').scrollTop=1e6};
 pil.addEventListener('click',e=>{e.stopPropagation();pan.hidden=false;afficher();q('iaQ').focus()});
 q('iaX').addEventListener('click',()=>{pan.hidden=true;q('iaQ').blur()});
+const conseilCourt=s=>s?`Je m'en tiens au calcul : ${s.conseil_calcule.club}, ${String(s.conseil_calcule.detail||'').replace(/^./,c=>c.toLowerCase())}.`:'Je ne saurais le dire.';
 /* une question (écrite ou enregistrée) part en un seul envoi ; la réponse revient au fil de l'eau
    et la voix démarre dès la première phrase. Hors golf, une phrase qui ramène au jeu est retirée. */
 const RETOUR=/ (revenons|retournons|reprenons|concentr\w*|prochain (coup|trou)|(votre|notre|ce|le) (coup|trou|club|swing|drive|partie|green|fairway|parcours|vent)|la partie|driver|bunkers?|fairway|bois (trois|cinq|\d)|fer \d) /,FORMULE=/ (n hésitez pas|à votre disposition|si vous avez (besoin|d autres|la moindre)|faites le moi savoir|en quoi puis je) /;
 async function converser(corps,{ctrl,surEntendu,surTexte,secours,fin}={}){const u=lire(CLE);if(!u)throw new Error('pas de serveur');
  const c=ctrl||new AbortController();let tm;const veille=()=>{clearTimeout(tm);tm=setTimeout(()=>{c.lent=true;c.abort()},LIMITE)};veille();
  const S0=parlable(window.CADDIE_OU());if(S0)S0.par='par '+S0.par;const t0=Date.now(),sec=()=>((Date.now()-t0)/1000).toFixed(1).replace('.',',')+' s';
- let dit=corps.question||'',genre='',tampon='',gardees=[],retirees=[],lot='',lots=0,v=null,quand='',modele='',vide=false,fini=false;
+ let dit=corps.question||'',genre='',tampon='',gardees=[],retirees=[],lot='',lots=0,v=null,quand='',modele='',vide=false,fini=false,ailleurs='';
  const voix=()=>v||(v=window.CADDIE_FIL(secours||null,fin)),blague=()=>/blague|histoire|raconte|anecdote|devinette/i.test(dit);
- const garder=x=>{x=x.replace(/["«»*#_\[\]]/g,'').replace(/^\s*(Éole|Toi)\s*:\s*/,'').replace(/(\d) m(?![a-zà-ÿ])/gi,'$1 mètres').replace(/(^|[^\d,.])1 mètres/g,'$11 mètre').replace(/\s+/g,' ').trim();if(!/[a-zà-ÿ0-9]/i.test(x))return;const T=mots(x);
-  const non=FORMULE.test(T)?'formule':genre==='jeu'&&ventFaux(x,S0)?'vent à l\'envers':genre==='libre'&&!blague()&&RETOUR.test(T)&&!RETOUR.test(mots(dit))?'retour au jeu':gardees.length>=4?'trop long':'';
+ const garder=x=>{x=adresse(x,genre==='libre').replace(/["«»*#_\[\]]/g,'').replace(/^\s*(Éole|Toi)\s*:\s*/,'').replace(/(\d) m(?![a-zà-ÿ])/gi,'$1 mètres').replace(/(^|[^\d,.])1 mètres/g,'$11 mètre').replace(/\s+/g,' ').trim();if(!/[a-zà-ÿ0-9]/i.test(x))return;const T=mots(x);
+  const vis=S0?mots(S0.conseil_calcule.visee):'';if(genre==='jeu'){const v=contredit(x,S0);if(v){if(gardees.includes(v))return;retirees.push('contraire au calcul : '+x);x=v}}
+  const non=FORMULE.test(T)?'formule':genre==='jeu'&&force(x)?'forcer':genre==='jeu'&&/ (vise|viser|visez) /.test(T)&&(/ plus à (gauche|droite) /.test(T)||['gauche','droite'].some(k=>T.includes(' '+k+' ')&&!vis.includes(' '+k+' ')))?'visée inventée':genre==='jeu'&&ventFaux(x,S0)?'vent à l\'envers':genre==='libre'&&!blague()&&RETOUR.test(T)&&!RETOUR.test(mots(dit))?'retour au jeu':gardees.length>=4?'trop long':'';
   if(non){retirees.push(non+' : '+x);return}gardees.push(x);lot+=(lot?' ':'')+x;if(surTexte)surTexte(dit,gardees.join(' '));
   if(!lots&&lot.length>=28){quand=sec();voix().ajoute(lot);lot='';lots++}};
  const decouper=tout=>{for(;;){const m=tampon.match(/^[\s\S]*?[.!?…]+(?=\s)/);if(!m)break;tampon=tampon.slice(m[0].length);garder(m[0])}if(tout&&tampon.trim()){garder(tampon);tampon=''}};
- const recu=x=>{if(x.erreur)throw new Error(x.erreur);if(x.entendu!==undefined){dit=x.entendu;vide=!!x.vide;note(`entendu en ${sec()} : ${dit||'(rien)'}`);if(!vide&&surEntendu)surEntendu(dit)}if(x.genre)genre=x.genre;if(x.texte){gardees=[x.texte];lot=x.texte;if(surTexte)surTexte(dit,x.texte)}if(x.m){tampon+=x.m;decouper()}if(x.fini){fini=true;modele=x.modele+(x.souci?', '+x.souci:'')}};
- try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...corps,flux:true,situation:S0,echanges:fil.slice(-8),qui:q('iaVoix').value,moment:new Date().toLocaleString('fr-BE',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}),signal:c.signal});
-  if(!/ndjson/.test(r.headers.get('Content-Type')||'')){const x=await r.json().catch(()=>({}));throw new Error(r.ok?'serveur trop ancien, mets la version 9':x.erreur||'réponse '+r.status)}
+ const recu=x=>{if(x.erreur)throw new Error(x.erreur);if(x.entendu!==undefined){dit=x.entendu;vide=!!x.vide;note(`entendu en ${sec()} : ${dit||'(rien)'}`);if(!vide&&surEntendu)surEntendu(dit)}if(x.genre)genre=x.genre;if(x.tu!==undefined){ecrire(CLET,x.tu?'1':'');note(x.tu?'tutoiement permis':'retour au vouvoiement')}if(x.position)ailleurs=x.position;if(x.texte){gardees=[x.texte];lot=x.texte;if(surTexte)surTexte(dit,x.texte)}if(x.m){tampon+=x.m;decouper()}if(x.fini){fini=true;modele=x.modele+(x.souci?', '+x.souci:'')}};
+ try{const r=await fetch(u,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({...corps,flux:true,situation:S0,tu:tu(),echanges:fil.slice(-8),qui:q('iaVoix').value,moment:new Date().toLocaleString('fr-BE',{weekday:'long',day:'numeric',month:'long',hour:'2-digit',minute:'2-digit'})}),signal:c.signal});
+  if(!/ndjson/.test(r.headers.get('Content-Type')||'')){const x=await r.json().catch(()=>({}));throw new Error(r.ok?'serveur trop ancien, mets la version 11':x.erreur||'réponse '+r.status)}
   const l=r.body.getReader(),D=new TextDecoder();let reste='';for(;;){const{done,value}=await l.read();veille();reste+=done?'\n':D.decode(value,{stream:true});const L=reste.split('\n');reste=L.pop();L.forEach(y=>{if(y.trim())recu(JSON.parse(y))});if(done)break}
-  if(vide)return{vide:true};decouper(true);
-  if(genre!=='fin'&&!gardees.length){if(!fini&&!retirees.length)throw new Error('réponse vide');const t=retirees.some(x=>/^vent/.test(x))?`Le vent est ${S0.vent.sens}.`:genre==='libre'?'Je préfère vous laisser le dernier mot.':'Je ne saurais vous dire.';gardees=[t];lot=t;if(surTexte)surTexte(dit,t)}
+  if(vide)return{vide:true};
+  /* il a dit où est sa balle : l'appli se met à jour, recalcule, et la question repart avec le bon calcul */
+  if(ailleurs){const e=q('lie');e.value=ailleurs;e.dispatchEvent(new Event('input',{bubbles:true}));if(window.CADDIE_VU)window.CADDIE_VU();note('balle déplacée : '+e.options[e.selectedIndex].textContent);clearTimeout(tm);return await converser({question:dit,relance:true},{ctrl:c,surTexte,secours,fin})}
+  decouper(true);
+  if(genre!=='fin'&&!gardees.length){if(!fini&&!retirees.length)throw new Error('réponse vide');const t=retirees.some(x=>/^vent/.test(x))?`Le vent est ${S0.vent.sens}.`:genre==='libre'?tv('Je préfère te laisser le dernier mot.','Je préfère vous laisser le dernier mot.'):conseilCourt(S0);gardees=[t];lot=t;if(surTexte)surTexte(dit,t)}
   const t=gardees.join(' '),g=genre!=='libre'&&genre!=='fin';fil.push({moi:true,t:dit,g});if(t)fil.push({moi:false,t,g});
   note(`${genre==='fin'?'fin de conversation':genre==='libre'?'bavardage':'question de jeu'} : ${dit}`+(retirees.length?'\n   retiré : '+retirees.join(' | '):'')+`\n   réponse, première phrase à ${quand||sec()}, tout à ${sec()}${modele?' ('+modele+')':''} : ${t||'(silence)'}`);
   if(lot)voix().ajoute(lot);if(v)v.clore();else if(fin)fin();return{t,genre}}
@@ -2352,7 +2392,7 @@ let attente=false;
 pan.querySelector('form').addEventListener('submit',async e=>{e.preventDefault();const t=q('iaQ').value.trim();if(!t||attente)return;
  debloquer();attente=true;q('iaQ').value='';const bulle=(x,moi)=>{const p=document.createElement('p');p.textContent=x;if(moi)p.className='moi';q('iaFil').appendChild(p);q('iaFil').scrollTop=1e6;return p};afficher();bulle(t,true);const a=bulle('…');
  try{await converser({question:t},{surTexte:(_,x)=>{a.textContent=x;q('iaFil').scrollTop=1e6}});afficher()}
- catch(x){note('question : '+x.message);a.textContent=x.message==='pas de serveur'?'Je ne suis pas encore connecté. Il manque l\'adresse du serveur sur l\'écran d\'accueil.':/version 9/.test(x.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 9.':'Je n\'arrive pas à vous répondre, le réseau me fait défaut.'}
+ catch(x){note('question : '+x.message);a.textContent=x.message==='pas de serveur'?'Je ne suis pas encore connecté. Il manque l\'adresse du serveur sur l\'écran d\'accueil.':/version 11/.test(x.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 11.':'Je n\'arrive pas à vous répondre, le réseau me fait défaut.'}
  attente=false});
 
 /* ==== conversation à voix haute : toucher la sphère ====
@@ -2370,7 +2410,7 @@ const session=t=>{try{navigator.audioSession.type=t}catch(e){}};
 /* enregistre jusqu'à un silence ; rend null si personne n'a parlé */
 async function capter(n){session('play-and-record');
  const flux=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
- if(n!==V.n){flux.getTracks().forEach(t=>t.stop());session('playback');return null}V.flux=flux;CV.ecouter();aide('Parlez. Touchez la sphère quand vous avez fini.');
+ if(n!==V.n){flux.getTracks().forEach(t=>t.stop());session('playback');return null}V.flux=flux;CV.ecouter();CV.dire(tv("Je t'écoute…",'Je vous écoute…'));aide(tv('Parle. Touche la sphère quand tu as fini.','Parlez. Touchez la sphère quand vous avez fini.'));
  const c=window.CADDIE_CTX(),src=c.createMediaStreamSource(flux),pr=c.createScriptProcessor(4096,1,1),muet=c.createGain();muet.gain.value=0;const blocs=[];let duree=0,voixS=0,silence=0,fond=0,nb=0;
  return new Promise(ok=>{const finir=garde=>{if(!pr.onaudioprocess)return;pr.onaudioprocess=null;src.disconnect();pr.disconnect();flux.getTracks().forEach(t=>t.stop());V.flux=null;V.fin=null;CV.mic=null;session('playback');window.CADDIE_CTX();ok(garde&&voixS>.25?wav(blocs,c.sampleRate):null)};
   V.fin=finir;pr.onaudioprocess=e=>{const x=e.inputBuffer.getChannelData(0),d=x.length/c.sampleRate;let s=0;for(const v of x)s+=v*v;const r=Math.sqrt(s/x.length);duree+=d;blocs.push(new Float32Array(x));if(!voixS&&blocs.length>10)blocs.shift();
@@ -2389,7 +2429,7 @@ async function tour(suite){const n=++V.n;window.CADDIE_OCCUPE=true;V.etat='ecout
    fin:()=>{if(n===V.n)setTimeout(()=>{if(n===V.n)fini==='fin'?quitter():tour(true)},0)}});
   if(n!==V.n)return;if(r.vide){V.etat='repos';CV.repos();sousTitre('','Pardon, je n\'ai pas compris.');aide('Touchez la sphère pour répéter');return}
   fini=r.genre}
- catch(e){if(n!==V.n)return;V.n++;note('conversation : '+e.message);window.CADDIE_STOP();V.etat='repos';CV.repos();sousTitre('',/version 9/.test(e.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 9.':'Pardonnez-moi, le réseau me fait défaut.');aide('Touchez la sphère pour réessayer')}}
+ catch(e){if(n!==V.n)return;V.n++;note('conversation : '+e.message);window.CADDIE_STOP();V.etat='repos';CV.repos();sousTitre('',/version 11/.test(e.message)?'Mon serveur est resté à l\'ancienne version. Il faut y coller la version 11.':'Pardonnez-moi, le réseau me fait défaut.');aide('Touchez la sphère pour réessayer')}}
 const parler=()=>{sousTitre('','');if(V.etat==='ecoute'){if(V.fin)V.fin(true);return}if(V.etat==='reflexion')return;V.n++;if(V.ctrl)V.ctrl.abort();window.CADDIE_STOP();tour()};
 window.CADDIE_FERMER=()=>{V.n++;if(V.ctrl)V.ctrl.abort();if(V.fin)V.fin(false);CV.mic=null;V.etat='repos';window.CADDIE_STOP();CV.repos();window.CADDIE_OCCUPE=false};
 const majParler=()=>{window.CADDIE_PARLER=lire(CLE)&&navigator.mediaDevices&&navigator.mediaDevices.getUserMedia?parler:null};majParler();
